@@ -28,6 +28,13 @@ const PvReception = sequelize.define('PvReception', {
   },
   fichier: {
     type: DataTypes.STRING(255)
+  },
+  fichier_original: {
+    type: DataTypes.STRING(255)
+  },
+  projet_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
   }
 }, {
   tableName: 'pv_reception',

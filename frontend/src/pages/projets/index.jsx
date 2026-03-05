@@ -22,15 +22,19 @@ import {
   Edit as EditIcon,
   Delete as DeleteIcon,
   Visibility as ViewIcon,
-  Search as SearchIcon
+  Search as SearchIcon,
+  Download as DownloadIcon
 } from '@mui/icons-material';
+
+import ExcelJS from 'exceljs';
+import { saveAs } from 'file-saver';
 
 import FormModal from '../../components/Modals/FormModal';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import ProjetModal from './ProjetModal';
 import projetService from '../../services/projetService';
 
-const ProjetsPage = () => {
+const ProjetsPage = ({ userRole }) => {
   const [projets, setProjets] = useState([]);
   const [filteredProjets, setFilteredProjets] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -49,13 +53,12 @@ const ProjetsPage = () => {
     setLoading(true);
     try {
       const data = await projetService.getAll();
-      console.log('Projets data reçue:', data); // Debug
+      console.log('Projets data reçue:', data);
       setProjets(data);
       setFilteredProjets(data);
     } catch (error) {
       console.error('Erreur projets:', error);
       showSnackbar('Erreur lors du chargement', 'error');
-      // Données de démonstration si le backend n'est pas disponible
       const demoData = [
         {
           id: 1,
@@ -87,7 +90,6 @@ const ProjetsPage = () => {
     loadProjets();
   }, []);
 
-  // Recherche
   useEffect(() => {
     if (searchTerm.trim() === '') {
       setFilteredProjets(projets);
@@ -106,9 +108,27 @@ const ProjetsPage = () => {
     setSnackbar({ open: true, message, severity });
   };
 
-  const handleOpenModal = (mode, projet = null) => {
+  // HANDLEOPENMODAL MODIFIÉ POUR CHARGER LE PROJET COMPLET EN MODE VIEW
+  const handleOpenModal = async (mode, projet = null) => {
     setModalMode(mode);
-    setSelectedProjet(projet);
+
+    if (mode === 'view' && projet) {
+      // Pour la vue détail, on charge les données complètes avec les agents
+      try {
+        setLoading(true);
+        const projetComplet = await projetService.getById(projet.id);
+        setSelectedProjet(projetComplet);
+      } catch (error) {
+        console.error('Erreur chargement détails projet:', error);
+        showSnackbar('Erreur lors du chargement des détails', 'error');
+        setSelectedProjet(projet);
+      } finally {
+        setLoading(false);
+      }
+    } else {
+      setSelectedProjet(projet);
+    }
+
     setModalOpen(true);
   };
 
@@ -136,6 +156,58 @@ const ProjetsPage = () => {
 
   const handleDelete = (id) => {
     setConfirmDelete({ open: true, id });
+  };
+
+  const handleExport = async () => {
+    try {
+      setLoading(true);
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet('Projets');
+
+      worksheet.columns = [
+        { header: 'NOM DU PROJET', key: 'nom', width: 30 },
+        { header: 'STATUT', key: 'statut', width: 15 },
+        { header: 'DATE DÉBUT', key: 'debut', width: 15 },
+        { header: 'DATE FIN', key: 'fin', width: 15 },
+        { header: 'BUDGET (FCFA)', key: 'budget', width: 20 },
+        { header: 'DESCRIPTION', key: 'description', width: 40 }
+      ];
+
+      const headerRow = worksheet.getRow(1);
+      headerRow.height = 30;
+      headerRow.eachCell((cell) => {
+        cell.font = { bold: true, color: { argb: 'FFFFFF' }, size: 11 };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '006400' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      });
+
+      filteredProjets.forEach((projet, index) => {
+        const row = worksheet.addRow({
+          nom: projet.nom || '—',
+          statut: getStatutLabel(projet.statut),
+          debut: projet.date_debut ? new Date(projet.date_debut).toLocaleDateString('fr-FR') : '—',
+          fin: projet.date_fin ? new Date(projet.date_fin).toLocaleDateString('fr-FR') : '—',
+          budget: projet.budget ? `${projet.budget.toLocaleString('fr-FR')} FCFA` : '—',
+          description: projet.description || '—'
+        });
+        row.height = 25;
+        row.alignment = { vertical: 'middle' };
+        if (index % 2 === 0) {
+          row.eachCell((cell) => {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F2F2F2' } };
+          });
+        }
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      saveAs(new Blob([buffer]), `Projets_${new Date().toISOString().split('T')[0]}.xlsx`);
+      showSnackbar('Export Excel réussi');
+    } catch (error) {
+      console.error('Export Error:', error);
+      showSnackbar('Erreur lors de l\'export', 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleChangePage = (event, newPage) => {
@@ -171,14 +243,16 @@ const ProjetsPage = () => {
     {
       field: 'nom',
       headerName: 'Nom du projet',
-      width: 200,
+      flex: 1.5,
+      minWidth: 150,
       sortable: false,
       disableColumnMenu: true
     },
     {
       field: 'statut',
       headerName: 'Statut',
-      width: 130,
+      flex: 1,
+      minWidth: 100,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => {
@@ -201,7 +275,8 @@ const ProjetsPage = () => {
     {
       field: 'date_debut',
       headerName: 'Date début',
-      width: 130,
+      flex: 1,
+      minWidth: 100,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => {
@@ -213,7 +288,8 @@ const ProjetsPage = () => {
     {
       field: 'date_fin',
       headerName: 'Date fin',
-      width: 130,
+      flex: 1,
+      minWidth: 100,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => {
@@ -225,11 +301,11 @@ const ProjetsPage = () => {
     {
       field: 'budget',
       headerName: 'Budget (FCFA)',
-      width: 150,
+      flex: 1.2,
+      minWidth: 130,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => {
-        // Essayer budget (minuscule) et Budget (majuscule) au cas où
         const budgetValue = params.row?.budget ?? params.row?.Budget;
         if (budgetValue === null || budgetValue === undefined || budgetValue === '') return '—';
         const budget = parseFloat(budgetValue);
@@ -238,9 +314,18 @@ const ProjetsPage = () => {
       }
     },
     {
+      field: 'service',
+      headerName: 'Service',
+      flex: 1,
+      minWidth: 120,
+      sortable: false,
+      disableColumnMenu: true
+    },
+    {
       field: 'actions',
       headerName: 'Actions',
-      width: 150,
+      flex: 0.8,
+      minWidth: 130,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => (
@@ -250,27 +335,27 @@ const ProjetsPage = () => {
               <ViewIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Modifier">
-            <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-              <EditIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Supprimer">
-            <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {userRole !== 'user' && (
+            <Tooltip title="Modifier">
+              <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {userRole !== 'user' && (
+            <Tooltip title="Supprimer">
+              <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Stack>
       )
     }
   ];
 
   return (
-    <Box>
-      <Typography variant="h4" sx={{ fontWeight: 600, color: '#1e293b', mb: 3 }}>
-        Gestion des Projets
-      </Typography>
-
+    <Box sx={{ p: 3 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <TextField
           variant="outlined"
@@ -280,22 +365,55 @@ const ProjetsPage = () => {
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
-                <SearchIcon sx={{ color: '#999' }} />
+                <SearchIcon sx={{ color: '#2196f3' }} />
               </InputAdornment>
             ),
-            sx: { borderRadius: 2, width: 300 }
+            sx: { 
+              borderRadius: 2, 
+              width: 300,
+              '& .MuiOutlinedInput-root': {
+                '& fieldset': {
+                  borderColor: '#2196f3',
+                  borderWidth: '1px'
+                },
+                '&:hover fieldset': {
+                  borderColor: '#1976d2',
+                  borderWidth: '1px'
+                },
+                '&.Mui-focused fieldset': {
+                  borderColor: '#1976d2',
+                  borderWidth: '2px'
+                }
+              }
+            }
           }}
           size="small"
         />
 
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => handleOpenModal('add')}
-          sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005000' } }}
-        >
-          Nouveau projet
-        </Button>
+        <Stack direction="row" spacing={1}>
+          <Button
+            variant="outlined"
+            startIcon={<DownloadIcon />}
+            onClick={handleExport}
+            sx={{ color: '#006400', borderColor: '#006400' }}
+          >
+            Export Excel
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => handleOpenModal('add')}
+            sx={{ 
+              bgcolor: '#006400', 
+              '&:hover': { bgcolor: '#005000' },
+              boxShadow: '0 2px 4px rgba(0,100,0,0.2)',
+              fontWeight: 600,
+              px: 2
+            }}
+          >
+            Nouveau projet
+          </Button>
+        </Stack>
       </Box>
 
       <Paper sx={{ width: '100%', borderRadius: 2, overflow: 'hidden' }}>
@@ -370,7 +488,7 @@ const ProjetsPage = () => {
         }
         onSubmit={modalMode !== 'view' ? handleSubmit : null}
         submitText={modalMode === 'add' ? 'Ajouter' : modalMode === 'edit' ? 'Modifier' : ''}
-        maxWidth="sm"
+        maxWidth="md"
       >
         <ProjetModal
           mode={modalMode}
@@ -390,7 +508,9 @@ const ProjetsPage = () => {
             showSnackbar('Projet supprimé avec succès');
             loadProjets();
           } catch (error) {
-            showSnackbar('Erreur lors de la suppression', 'error');
+            const errorMessage = error.response?.data?.message || error.response?.data?.details || 'Erreur lors de la suppression';
+            console.error('Erreur suppression projet dans frontend:', errorMessage);
+            showSnackbar(errorMessage, 'error');
           } finally {
             setConfirmDelete({ open: false, id: null });
           }

@@ -12,74 +12,73 @@ import {
   Typography,
   Grid,
   Paper,
-  Autocomplete
+  Autocomplete,
+  Button,
+  Chip,
+  IconButton,
+  Tooltip
 } from '@mui/material';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import PersonIcon from '@mui/icons-material/Person';
 import ComputerIcon from '@mui/icons-material/Computer';
 import DateRangeIcon from '@mui/icons-material/DateRange';
 import CommentIcon from '@mui/icons-material/Comment';
+import DescriptionIcon from '@mui/icons-material/Description';
+import DownloadIcon from '@mui/icons-material/Download';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import WorkIcon from '@mui/icons-material/Work';
 
 const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => {
   const [formData, setFormData] = useState({
     agent_id: '',
     materiel_id: '',
-    projet_id: '',
     date_affectation: new Date().toISOString().split('T')[0],
     date_retour: '',
     commentaire: '',
-    statut: 'en_cours'
+    statut: 'en_cours',
+    pv_reception: null
   });
 
   const [errors, setErrors] = useState({});
   const [selectedAgent, setSelectedAgent] = useState(null);
   const [selectedMateriel, setSelectedMateriel] = useState(null);
+  const [filteredMateriels, setFilteredMateriels] = useState([]);
 
- useEffect(() => {
-  if (initialData) {
-    // Ajoute ces lignes ici
-    console.log("1️⃣ initialData reçu:", initialData);
-    console.log("2️⃣ projet_id:", initialData.projet_id);
-    console.log("3️⃣ propriété projet?", initialData.projet);
-    console.log("4️⃣ propriété Projet?", initialData.Projet);
+  // Logique de filtrage des matériels par service
+  useEffect(() => {
+    if (selectedAgent?.service && materiels) {
+      const filtered = materiels.filter(m => m.service === selectedAgent.service && (m.etat_id === 1 || m.etat_id === "1" || initialData?.materiel_id === m.id));
+      setFilteredMateriels(filtered);
+    } else {
+      setFilteredMateriels(materiels || []);
+    }
+  }, [selectedAgent, materiels, initialData]);
 
-    // À ajouter temporairement dans AffectationModal.jsx
-useEffect(() => {
-  const checkProjets = async () => {
-    const affectations = await affectationService.getAll();
-    console.log("🔍 Toutes les affectations avec projets:");
-    affectations.forEach(aff => {
-      console.log(`Affectation ID ${aff.id}:`, {
-        projet_id: aff.projet_id,
-        Projet: aff.Projet,
-        projet: aff.projet
+  useEffect(() => {
+    if (initialData) {
+      setFormData({
+        agent_id: initialData.agent_id || '',
+        materiel_id: initialData.materiel_id || '',
+        date_affectation: initialData.date_affectation || new Date().toISOString().split('T')[0],
+        date_retour: initialData.date_retour || '',
+        commentaire: initialData.commentaire || '',
+        statut: initialData.statut || 'en_cours',
+        pv_reception: initialData.pv_reception || null
       });
-    });
-  };
-  checkProjets();
-}, []);
-    
-    setFormData({
-      agent_id: initialData.agent_id || '',
-      materiel_id: initialData.materiel_id || '',
-      projet_id: initialData.projet_id || '',
-      date_affectation: initialData.date_affectation || new Date().toISOString().split('T')[0],
-      date_retour: initialData.date_retour || '',
-      commentaire: initialData.commentaire || '',
-      statut: initialData.statut || 'en_cours'
-    });
 
-    // Trouver l'agent et le matériel sélectionnés pour l'autocomplete
-    if (initialData.agent_id && agents) {
-      const agent = agents.find(a => a.id === initialData.agent_id);
-      setSelectedAgent(agent || null);
+      // Trouver l'agent et le matériel sélectionnés pour l'autocomplete
+      if (initialData.agent_id && agents) {
+        const agent = agents.find(a => a.id === initialData.agent_id);
+        setSelectedAgent(agent || null);
+      }
+      if (initialData.materiel_id && materiels) {
+        const materiel = materiels.find(m => m.id === initialData.materiel_id);
+        setSelectedMateriel(materiel || null);
+      }
     }
-    if (initialData.materiel_id && materiels) {
-      const materiel = materiels.find(m => m.id === initialData.materiel_id);
-      setSelectedMateriel(materiel || null);
-    }
-  }
-}, [initialData, agents, materiels]);
+  }, [initialData, agents, materiels]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -88,29 +87,13 @@ useEffect(() => {
     }
   };
 
-  const handleAgentChange = (event, newValue) => {
-    setSelectedAgent(newValue);
-    setFormData(prev => ({ ...prev, agent_id: newValue?.id || '' }));
-    if (errors.agent_id) {
-      setErrors(prev => ({ ...prev, agent_id: '' }));
+  const handleFileChange = (event) => {
+    const file = event.target.files[0];
+    if (file && file.type === 'application/pdf') {
+      setFormData(prev => ({ ...prev, pv_reception: file }));
+    } else if (file) {
+      alert('Veuillez sélectionner un fichier PDF');
     }
-  };
-
-  const handleMaterielChange = (event, newValue) => {
-    setSelectedMateriel(newValue);
-    setFormData(prev => ({ ...prev, materiel_id: newValue?.id || '' }));
-    if (errors.materiel_id) {
-      setErrors(prev => ({ ...prev, materiel_id: '' }));
-    }
-  };
-
-  const validate = () => {
-    const newErrors = {};
-    if (!formData.agent_id) newErrors.agent_id = "L'agent est requis";
-    if (!formData.materiel_id) newErrors.materiel_id = 'Le matériel est requis';
-    if (!formData.date_affectation) newErrors.date_affectation = 'La date est requise';
-    
-    return newErrors;
   };
 
   const isReadOnly = mode === 'view';
@@ -126,66 +109,100 @@ useEffect(() => {
   if (mode === 'view') {
     const agent = agents?.find(a => a.id === formData.agent_id);
     const materiel = materiels?.find(m => m.id === formData.materiel_id);
-    const projet = projets?.find(p => p.id === formData.projet_id);
     const statutInfo = statuts.find(s => s.value === formData.statut);
 
     return (
       <Box sx={{ mt: 1 }}>
-        <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
+        {/* En-tête de la fiche */}
+        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f8fafc', borderRadius: 2, border: '1px solid #e2e8f0' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+            <SwapHorizIcon sx={{ color: '#006400', mr: 2, fontSize: 32 }} />
+            <Box>
+              <Typography variant="h5" sx={{ fontWeight: 600, color: '#1e293b', mb: 0.5 }}>
+                Affectation #{initialData?.id || 'Nouvelle'}
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Chip
+                  label={statutInfo ? statutInfo.label : 'Inconnu'}
+                  size="small"
+                  sx={{
+                    bgcolor: `${statutInfo ? statutInfo.color : '#999'}20`,
+                    color: statutInfo ? statutInfo.color : '#999',
+                    fontWeight: 500,
+                    fontSize: '0.75rem'
+                  }}
+                />
+                <Typography variant="body2" color="text.secondary">
+                  {formData.date_affectation || 'Date non spécifiée'}
+                </Typography>
+              </Box>
+            </Box>
+          </Box>
+        </Paper>
+
+        {/* Section Affectation */}
+        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
             <SwapHorizIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
+            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
               Détails de l'affectation
             </Typography>
           </Box>
           <Divider sx={{ mb: 2 }} />
-          <Grid container spacing={2}>
-            <Grid item xs={12} md={6}>
-              <Typography variant="body2" color="text.secondary">
+          <Grid container spacing={3}>
+            <Grid item xs={12}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Agent
               </Typography>
-              <Typography variant="body1">
-                {agent ? `${agent.nom} ${agent.prenom} (${agent.matricule})` : '—'}
-              </Typography>
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <Typography variant="body2" color="text.secondary">
-                Matériel
-              </Typography>
-              <Typography variant="body1">
-                {materiel ? `${materiel.libelle} (${materiel.numero_serie})` : '—'}
-              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                <PersonIcon sx={{ color: '#999', mr: 1, fontSize: 18 }} />
+                <Typography variant="body1">
+                  {agent ? `${agent.nom} ${agent.prenom} (${agent.matricule})` : '—'}
+                </Typography>
+              </Box>
             </Grid>
             <Grid item xs={12}>
-              <Typography variant="body2" color="text.secondary">
-                Projet
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Matériel
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                <ComputerIcon sx={{ color: '#999', mr: 1, fontSize: 18 }} />
+                <Typography variant="body1">
+                  {materiel ? `${materiel.libelle} (${materiel.numero_serie})` : '—'}
+                </Typography>
+              </Box>
+            </Grid>
+            <Grid item xs={12}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Projet (via l'agent)
               </Typography>
               <Typography variant="body1">
-                {projet ? projet.nom : 'Aucun projet'}
+                {agent?.projet?.nom || 'Aucun projet affecté à cet agent'}
               </Typography>
             </Grid>
           </Grid>
         </Paper>
 
-        <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
+        {/* Section Période */}
+        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
             <DateRangeIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
+            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
               Période
             </Typography>
           </Box>
           <Divider sx={{ mb: 2 }} />
-          <Grid container spacing={2}>
-            <Grid item xs={12} md={6}>
-              <Typography variant="body2" color="text.secondary">
+          <Grid container spacing={3}>
+            <Grid item xs={12}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Date d'affectation
               </Typography>
               <Typography variant="body1">
                 {formData.date_affectation || '—'}
               </Typography>
             </Grid>
-            <Grid item xs={12} md={6}>
-              <Typography variant="body2" color="text.secondary">
+            <Grid item xs={12}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Date de retour
               </Typography>
               <Typography variant="body1">
@@ -195,35 +212,58 @@ useEffect(() => {
           </Grid>
         </Paper>
 
-        <Paper elevation={0} sx={{ p: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
+        {/* Section Informations complémentaires */}
+        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
             <CommentIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
+            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
               Informations complémentaires
             </Typography>
           </Box>
           <Divider sx={{ mb: 2 }} />
-          <Grid container spacing={2}>
-            <Grid item xs={12} md={6}>
-              <Typography variant="body2" color="text.secondary">
+          <Grid container spacing={3}>
+            <Grid item xs={12}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Statut
               </Typography>
-              <Typography variant="body1">
-                {statutInfo ? statutInfo.label : '—'}
+              <Chip
+                label={statutInfo ? statutInfo.label : '—'}
+                size="small"
+                sx={{
+                  bgcolor: `${statutInfo ? statutInfo.color : '#999'}20`,
+                  color: statutInfo ? statutInfo.color : '#999',
+                  fontWeight: 500
+                }}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <Typography variant="body2" color="text.secondary">
+                Matricule
+              </Typography>
+              <Typography variant="body1" sx={{ fontWeight: 500 }}>
+                {initialData.Agent?.matricule || '—'}
+              </Typography>
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <Typography variant="body2" color="text.secondary">
+                Service
+              </Typography>
+              <Typography variant="body1" sx={{ fontWeight: 500 }}>
+                {initialData.Agent?.service || '—'}
               </Typography>
             </Grid>
             <Grid item xs={12}>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Commentaire
               </Typography>
-              <Typography variant="body1">
-                {formData.commentaire || '—'}
+              <Typography variant="body1" sx={{ lineHeight: 1.6 }}>
+                {formData.commentaire || 'Aucun commentaire'}
               </Typography>
             </Grid>
           </Grid>
         </Paper>
 
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center' }}>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center', fontStyle: 'italic' }}>
           Fiche en lecture seule
         </Typography>
       </Box>
@@ -241,55 +281,18 @@ useEffect(() => {
           </Typography>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
-        {/* Champs cachés pour FormData */}
-        <input type="hidden" name="agent_id" value={formData.agent_id || ''} />
-        <input type="hidden" name="materiel_id" value={formData.materiel_id || ''} />
-        
+
         <Grid container spacing={2}>
           <Grid item xs={12} md={6}>
             <Autocomplete
-              freeSolo
-              clearOnBlur
+              fullWidth
               options={agents || []}
-              getOptionLabel={(option) => {
-                if (typeof option === 'string') return option;
-                return option ? `${option.nom} ${option.prenom} (${option.matricule})` : '';
-              }}
-              renderOption={(props, option) => {
-                const { key, ...otherProps } = props;
-                return (
-                  <Box component="li" key={key} {...otherProps} sx={{ py: 1, px: 2 }}>
-                    <Box>
-                      <Typography variant="body1" sx={{ fontWeight: 500, color: '#1e293b' }}>
-                        {option.nom} {option.prenom}
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: '#64748b', fontSize: '0.75rem' }}>
-                        Matricule: {option.matricule}
-                      </Typography>
-                    </Box>
-                  </Box>
-                );
-              }}
+              getOptionLabel={(option) => option ? `${option.nom} ${option.prenom} (${option.matricule})` : ''}
               value={selectedAgent}
               onChange={(event, newValue) => {
-                // Ne s'implémente que quand l'utilisateur sélectionne explicitement
-                if (typeof newValue === 'object' && newValue) {
-                  setSelectedAgent(newValue);
-                  setFormData(prev => ({ ...prev, agent_id: newValue.id }));
-                  if (errors.agent_id) {
-                    setErrors(prev => ({ ...prev, agent_id: '' }));
-                  }
-                }
-              }}
-              disabled={isReadOnly}
-              filterOptions={(options, state) => {
-                // Recherche progressive seulement
-                if (!state.inputValue) return options;
-                return options.filter(option => 
-                  `${option.nom} ${option.prenom}`.toLowerCase().includes(state.inputValue.toLowerCase()) ||
-                  option.matricule.toLowerCase().includes(state.inputValue.toLowerCase())
-                );
+                setSelectedAgent(newValue);
+                setFormData(prev => ({ ...prev, agent_id: newValue?.id || '' }));
+                if (errors.agent_id) setErrors(prev => ({ ...prev, agent_id: '' }));
               }}
               renderInput={(params) => (
                 <TextField
@@ -298,52 +301,46 @@ useEffect(() => {
                   placeholder="Rechercher un agent..."
                   error={!!errors.agent_id}
                   helperText={errors.agent_id}
-                  size="small"
                   required
+                  fullWidth
+                  size="small"
+                  sx={{ '& .MuiOutlinedInput-root': { minWidth: '400px' } }}
                 />
               )}
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <Autocomplete
-              freeSolo
-              clearOnBlur
-              options={materiels || []}
-              getOptionLabel={(option) => {
-                if (typeof option === 'string') return option;
-                return option ? `${option.libelle} (${option.numero_serie})` : '';
+              renderOption={(props, option) => {
+                const { key, ...otherProps } = props;
+                return (
+                  <li key={key} {...otherProps} style={{ padding: '12px 16px' }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                      <PersonIcon sx={{ fontSize: 20, color: '#006400' }} />
+                      <Box>
+                        <Typography variant="body1">{option.nom} {option.prenom}</Typography>
+                        <Typography variant="caption" color="text.secondary">Matricule: {option.matricule}</Typography>
+                      </Box>
+                    </Box>
+                  </li>
+                );
               }}
-              renderOption={(props, option) => (
-                <Box component="li" {...props} sx={{ py: 1, px: 2 }}>
-                  <Box>
-                    <Typography variant="body1" sx={{ fontWeight: 500, color: '#1e293b' }}>
-                      {option.libelle}
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: '#64748b', fontSize: '0.75rem' }}>
-                      N° Série: {option.numero_serie}
-                    </Typography>
-                  </Box>
-                </Box>
-              )}
-              value={selectedMateriel}
-              onChange={(event, newValue) => {
-                // Ne s'implémente que quand l'utilisateur sélectionne explicitement
-                if (typeof newValue === 'object' && newValue) {
-                  setSelectedMateriel(newValue);
-                  setFormData(prev => ({ ...prev, materiel_id: newValue.id }));
-                  if (errors.materiel_id) {
-                    setErrors(prev => ({ ...prev, materiel_id: '' }));
-                  }
+              ListboxProps={{
+                style: {
+                  maxHeight: '400px',
+                  minWidth: '400px'
                 }
               }}
               disabled={isReadOnly}
-              filterOptions={(options, state) => {
-                // Recherche progressive seulement
-                if (!state.inputValue) return options;
-                return options.filter(option => 
-                  option.libelle.toLowerCase().includes(state.inputValue.toLowerCase()) ||
-                  option.numero_serie.toLowerCase().includes(state.inputValue.toLowerCase())
-                );
+            />
+          </Grid>
+
+          <Grid item xs={12} md={6}>
+            <Autocomplete
+              fullWidth
+              options={filteredMateriels}
+              getOptionLabel={(option) => option ? `${option.libelle} (${option.numero_serie})` : ''}
+              value={selectedMateriel}
+              onChange={(event, newValue) => {
+                setSelectedMateriel(newValue);
+                setFormData(prev => ({ ...prev, materiel_id: newValue?.id || '' }));
+                if (errors.materiel_id) setErrors(prev => ({ ...prev, materiel_id: '' }));
               }}
               renderInput={(params) => (
                 <TextField
@@ -352,70 +349,56 @@ useEffect(() => {
                   placeholder="Rechercher un matériel..."
                   error={!!errors.materiel_id}
                   helperText={errors.materiel_id}
-                  size="small"
                   required
+                  fullWidth
+                  size="small"
+                  sx={{ '& .MuiOutlinedInput-root': { minWidth: '400px' } }}
                 />
               )}
+              renderOption={(props, option) => {
+                const { key, ...otherProps } = props;
+                return (
+                  <li key={key} {...otherProps} style={{ padding: '12px 16px' }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                      <ComputerIcon sx={{ fontSize: 20, color: '#006400' }} />
+                      <Box>
+                        <Typography variant="body1">{option.libelle}</Typography>
+                        <Typography variant="caption" color="text.secondary">Série: {option.numero_serie}</Typography>
+                      </Box>
+                    </Box>
+                  </li>
+                );
+              }}
+              ListboxProps={{
+                style: {
+                  maxHeight: '400px',
+                  minWidth: '400px'
+                }
+              }}
+              disabled={isReadOnly}
             />
           </Grid>
         </Grid>
       </Paper>
 
-      {/* Section 2 - Projet */}
+      {/* Section 2 - Projet (info via l'agent) */}
       <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <PersonIcon sx={{ color: '#006400', mr: 1 }} />
+          <WorkIcon sx={{ color: '#006400', mr: 1 }} />
           <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Projet concerné
+            Projet (via l'agent)
           </Typography>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
+
         <Grid container spacing={2}>
           <Grid item xs={12}>
-            <Autocomplete
-              freeSolo
-              clearOnBlur
-              options={projets || []}
-              getOptionLabel={(option) => {
-                if (typeof option === 'string') return option;
-                return option ? option.nom : '';
-              }}
-              renderOption={(props, option) => {
-                const { key, ...otherProps } = props;
-                return (
-                  <Box component="li" key={key} {...otherProps} sx={{ py: 1, px: 2 }}>
-                    <Typography variant="body1" sx={{ fontWeight: 500, color: '#1e293b' }}>
-                      {option.nom}
-                    </Typography>
-                  </Box>
-                );
-              }}
-              value={projets?.find(p => p.id === formData.projet_id) || null}
-              onChange={(event, newValue) => {
-                if (typeof newValue === 'object' && newValue) {
-                  setFormData(prev => ({ ...prev, projet_id: newValue.id }));
-                } else if (newValue === null) {
-                  setFormData(prev => ({ ...prev, projet_id: '' }));
-                }
-              }}
-              disabled={isReadOnly}
-              filterOptions={(options, state) => {
-                // Recherche progressive seulement
-                if (!state.inputValue) return options;
-                return options.filter(option => 
-                  option.nom.toLowerCase().includes(state.inputValue.toLowerCase())
-                );
-              }}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Projet"
-                  placeholder="Rechercher un projet..."
-                  size="small"
-                />
-              )}
-            />
+            <Box sx={{ p: 2, bgcolor: '#f8fafc', borderRadius: 1, border: '1px solid #e2e8f0' }}>
+              <Typography variant="body2" color="text.secondary">
+                Le projet est déterminé par l'affectation de l'agent.
+                {selectedAgent?.projet?.nom ? ` Actuellement: ${selectedAgent.projet.nom}` : ' Aucun projet affecté à cet agent'}
+              </Typography>
+            </Box>
           </Grid>
         </Grid>
       </Paper>
@@ -425,46 +408,48 @@ useEffect(() => {
         <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
           <DateRangeIcon sx={{ color: '#006400', mr: 1 }} />
           <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Période d'affectation
+            Période
           </Typography>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
+
         <Grid container spacing={2}>
           <Grid item xs={12} md={6}>
             <TextField
-              fullWidth
-              label="Date d'affectation *"
               name="date_affectation"
+              label="Date d'affectation"
               type="date"
               value={formData.date_affectation}
               onChange={handleChange}
               error={!!errors.date_affectation}
               helperText={errors.date_affectation}
-              disabled={isReadOnly}
-              required
               InputLabelProps={{ shrink: true }}
+              fullWidth
               size="small"
+              disabled={isReadOnly}
+              sx={{ '& .MuiOutlinedInput-root': { minWidth: '400px' } }}
             />
           </Grid>
+
           <Grid item xs={12} md={6}>
             <TextField
-              fullWidth
-              label="Date de retour"
               name="date_retour"
+              label="Date de retour"
               type="date"
               value={formData.date_retour}
               onChange={handleChange}
-              disabled={isReadOnly}
               InputLabelProps={{ shrink: true }}
+              fullWidth
               size="small"
+              disabled={isReadOnly}
+              sx={{ '& .MuiOutlinedInput-root': { minWidth: '400px' } }}
             />
           </Grid>
         </Grid>
       </Paper>
 
-      {/* Section 4 - Commentaire et statut */}
-      <Paper elevation={0} sx={{ p: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
+      {/* Section 4 - Commentaire */}
+      <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
           <CommentIcon sx={{ color: '#006400', mr: 1 }} />
           <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
@@ -472,7 +457,7 @@ useEffect(() => {
           </Typography>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
+
         <Grid container spacing={2}>
           <Grid item xs={12} md={6}>
             <FormControl fullWidth size="small">
@@ -483,34 +468,107 @@ useEffect(() => {
                 onChange={handleChange}
                 label="Statut"
                 disabled={isReadOnly}
+                sx={{ minWidth: '400px' }}
               >
-                {statuts.map((s) => (
-                  <MenuItem key={s.value} value={s.value}>{s.label}</MenuItem>
+                {statuts.map(statut => (
+                  <MenuItem key={statut.value} value={statut.value}>
+                    {statut.label}
+                  </MenuItem>
                 ))}
               </Select>
             </FormControl>
           </Grid>
-          <Grid item xs={12}>
+
+          <Grid item xs={12} md={6}>
             <TextField
-              fullWidth
-              label="Commentaire"
               name="commentaire"
-              value={formData.commentaire}
-              onChange={handleChange}
-              disabled={isReadOnly}
-              size="small"
+              label="Commentaire"
               multiline
               rows={2}
+              value={formData.commentaire}
+              onChange={handleChange}
+              fullWidth
+              size="small"
+              disabled={isReadOnly}
             />
           </Grid>
         </Grid>
       </Paper>
 
-      {mode === 'view' && (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center' }}>
-          Fiche en lecture seule
-        </Typography>
-      )}
+      {/* Section 5 - PV de réception */}
+      <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+          <DescriptionIcon sx={{ color: '#006400', mr: 1 }} />
+          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
+            PV de réception
+          </Typography>
+        </Box>
+        <Divider sx={{ mb: 3 }} />
+
+        <Grid container spacing={2}>
+          <Grid item xs={12}>
+            <Box>
+              <input
+                type="file"
+                id="pv_reception"
+                accept=".pdf"
+                onChange={handleFileChange}
+                style={{ display: 'none' }}
+              />
+              <label htmlFor="pv_reception">
+                <Button
+                  variant="outlined"
+                  size="small"
+                  component="span"
+                  startIcon={<UploadFileIcon />}
+                  sx={{
+                    borderColor: '#006400',
+                    color: '#006400',
+                    mb: 1,
+                    '&:hover': {
+                      borderColor: '#005000',
+                      bgcolor: '#00640010'
+                    }
+                  }}
+                >
+                  {formData.pv_reception ? 'Changer le PV' : 'Télécharger le PV'}
+                </Button>
+              </label>
+
+              {formData.pv_reception && (
+                <Box sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 2,
+                  p: 1.5,
+                  bgcolor: '#f0fdf4',
+                  borderRadius: 1,
+                  border: '1px solid #86efac'
+                }}>
+                  <DescriptionIcon sx={{ color: '#16a34a', fontSize: 24 }} />
+                  <Box sx={{ flex: 1 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                      {formData.pv_reception instanceof File ? formData.pv_reception.name : 'Document PDF'}
+                    </Typography>
+                  </Box>
+                  <Button
+                    variant="text"
+                    size="small"
+                    onClick={() => setFormData(prev => ({ ...prev, pv_reception: null }))}
+                    sx={{ color: '#dc2626' }}
+                  >
+                    Supprimer
+                  </Button>
+                </Box>
+              )}
+            </Box>
+          </Grid>
+        </Grid>
+      </Paper>
+
+      {/* Hidden inputs to ensure FormData captures agent_id and materiel_id */}
+      <input type="hidden" name="agent_id" value={formData.agent_id} />
+      <input type="hidden" name="materiel_id" value={formData.materiel_id} />
     </Box>
   );
 };

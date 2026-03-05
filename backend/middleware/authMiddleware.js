@@ -46,3 +46,34 @@ exports.admin = (req, res, next) => {
     res.status(403).json({ message: 'Accès réservé aux administrateurs' });
   }
 };
+
+// Vérifier si l'utilisateur a l'un des rôles requis
+exports.authorize = (...roles) => {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({
+        message: `Accès refusé. Rôle requis: ${roles.join(' ou ')}`
+      });
+    }
+    next();
+  };
+};
+
+// Middleware de filtrage par service
+exports.filterByService = (req, res, next) => {
+  // Les admins voient tout
+  if (req.user && req.user.role === 'admin') {
+    return next();
+  }
+
+  // Si l'utilisateur a un service, on l'ajoute aux critères de recherche
+  if (req.user && req.user.service) {
+    req.serviceFilter = { service: req.user.service };
+  } else {
+    // Si pas d'admin et pas de service, par défaut on ne voit rien ou 
+    // on peut décider de laisser passer sans filtre (selon le besoin métier)
+    // Ici, on suit la consigne : user/manager voient les données de leur service
+    req.serviceFilter = { service: 'NONE' }; // Aucun service assigné
+  }
+  next();
+};

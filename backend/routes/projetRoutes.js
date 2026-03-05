@@ -2,25 +2,15 @@
 const express = require('express');
 const router = express.Router();
 const projetController = require('../controllers/projetController');
-const { protect, admin } = require('../middleware/authMiddleware');
+const { protect, admin, authorize, filterByService } = require('../middleware/authMiddleware');
 
-const isProd = process.env.NODE_ENV === 'production';
+router.use(protect);
 
-if (isProd) {
-  router.use(protect);
-}
+router.get('/', filterByService, projetController.getAllProjets);
+router.get('/:id', filterByService, projetController.getProjetById);
 
-router.get('/', projetController.getAllProjets);
-router.get('/:id', projetController.getProjetById);
-
-if (isProd) {
-  router.post('/', admin, projetController.createProjet);
-  router.put('/:id', admin, projetController.updateProjet);
-  router.delete('/:id', admin, projetController.deleteProjet);
-} else {
-  router.post('/', projetController.createProjet);
-  router.put('/:id', projetController.updateProjet);
-  router.delete('/:id', projetController.deleteProjet);
-}
+router.post('/', authorize('admin', 'manager', 'user'), projetController.createProjet);
+router.put('/:id', authorize('admin', 'manager'), projetController.updateProjet);
+router.delete('/:id', authorize('admin', 'manager'), projetController.deleteProjet);
 
 module.exports = router;

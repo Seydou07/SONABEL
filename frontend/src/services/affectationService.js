@@ -39,9 +39,27 @@ const affectationService = {
 
   // Créer une affectation
   create: async (affectationData) => {
-    const response = await api.post('/affectations', affectationData);
-    // Le backend retourne { affectation: ... } donc on extrait affectation
-    return cleanSequelizeData(response.data.affectation || response.data);
+    // Si un fichier PDF est présent, utiliser FormData
+    if (affectationData.pv_reception && affectationData.pv_reception instanceof File) {
+      const formData = new FormData();
+      formData.append('materiel_id', affectationData.materiel_id);
+      formData.append('agent_id', affectationData.agent_id);
+      formData.append('date_affectation', affectationData.date_affectation);
+      formData.append('date_retour', affectationData.date_retour || '');
+      formData.append('commentaire', affectationData.commentaire || '');
+      formData.append('pv_reception', affectationData.pv_reception);
+      
+      const response = await api.post('/affectations', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      return cleanSequelizeData(response.data.affectation || response.data);
+    } else {
+      // Pas de fichier, envoi JSON normal
+      const response = await api.post('/affectations', affectationData);
+      return cleanSequelizeData(response.data.affectation || response.data);
+    }
   },
 
   // Modifier une affectation

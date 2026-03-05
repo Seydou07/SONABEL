@@ -28,8 +28,13 @@ const projetService = {
 
   // Supprimer un projet
   delete: async (id) => {
-    const response = await api.delete(`/projets/${id}`);
-    return response.data;
+    try {
+      const response = await api.delete(`/projets/${id}`);
+      return response.data;
+    } catch (error) {
+      console.error('Erreur suppression projet dans service:', error.response?.data || error.message);
+      throw error;
+    }
   }
 };
 

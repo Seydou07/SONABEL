@@ -208,10 +208,7 @@ const MagasinsPage = () => {
 
 
   return (
-    <Box>
-      <Typography variant="h4" sx={{ fontWeight: 600, color: '#1e293b', mb: 3 }}>
-        Gestion des Magasins
-      </Typography>
+    <Box sx={{ p: 3 }}>
 
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <TextField
@@ -222,10 +219,27 @@ const MagasinsPage = () => {
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
-                <SearchIcon sx={{ color: '#999' }} />
+                <SearchIcon sx={{ color: '#2196f3' }} />
               </InputAdornment>
             ),
-            sx: { borderRadius: 2, width: 300 }
+            sx: { 
+              borderRadius: 2, 
+              width: 300,
+              '& .MuiOutlinedInput-root': {
+                '& fieldset': {
+                  borderColor: '#2196f3',
+                  borderWidth: '1px'
+                },
+                '&:hover fieldset': {
+                  borderColor: '#1976d2',
+                  borderWidth: '1px'
+                },
+                '&.Mui-focused fieldset': {
+                  borderColor: '#1976d2',
+                  borderWidth: '2px'
+                }
+              }
+            }
           }}
           size="small"
         />
@@ -234,7 +248,13 @@ const MagasinsPage = () => {
           variant="contained"
           startIcon={<AddIcon />}
           onClick={() => handleOpenModal('add')}
-          sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005000' } }}
+          sx={{ 
+              bgcolor: '#006400', 
+              '&:hover': { bgcolor: '#005000' },
+              boxShadow: '0 2px 4px rgba(0,100,0,0.2)',
+              fontWeight: 600,
+              px: 2
+            }}
         >
           Nouveau magasin
         </Button>

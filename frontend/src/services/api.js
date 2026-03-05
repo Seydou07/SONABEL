@@ -28,7 +28,21 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (error.response && error.response.status === 401) {
+      // Si on reçoit un 401, on nettoie le localStorage et on redirige vers login
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      localStorage.removeItem('isAuthenticated');
+
+      // Éviter la redirection infinie si on est déjà sur la page login
+      if (!window.location.pathname.includes('/login')) {
+        window.location.href = '/login';
+      }
+    }
     console.error('API Error:', error);
+    if (error.response && error.response.data) {
+      console.error('Error Details:', error.response.data);
+    }
     return Promise.reject(error);
   }
 );

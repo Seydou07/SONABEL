@@ -14,14 +14,15 @@ if (isProd) {
 router.get('/', pvController.getAll);
 router.get('/:id', pvController.getById);
 router.get('/:id/download', pvController.downloadFile);
+router.get('/:id/view', pvController.viewFile);
 
 if (isProd) {
   router.post('/', admin, upload.single('fichier'), pvController.create);
-  router.put('/:id', admin, pvController.update);
+  router.put('/:id', admin, upload.single('fichier'), pvController.update);
   router.delete('/:id', admin, pvController.delete);
 } else {
   router.post('/', upload.single('fichier'), pvController.create);
-  router.put('/:id', pvController.update);
+  router.put('/:id', upload.single('fichier'), pvController.update);
   router.delete('/:id', pvController.delete);
 }
 

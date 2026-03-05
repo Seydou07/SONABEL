@@ -11,12 +11,15 @@ import {
   InputLabel,
   Select,
   MenuItem,
-  FormHelperText
+  FormHelperText,
+  Chip
 } from '@mui/material';
 import BrandingWatermarkIcon from '@mui/icons-material/BrandingWatermark';
 import DescriptionIcon from '@mui/icons-material/Description';
 import LanguageIcon from '@mui/icons-material/Language';
 import LinkIcon from '@mui/icons-material/Link';
+import BusinessIcon from '@mui/icons-material/Business';
+import InfoIcon from '@mui/icons-material/Info';
 
 const MarqueModal = ({ mode, initialData }) => {
   const [formData, setFormData] = useState({
@@ -66,6 +69,123 @@ const MarqueModal = ({ mode, initialData }) => {
     { value: 'active', label: 'Active', color: '#10b981' },
     { value: 'inactive', label: 'Inactive', color: '#ef4444' }
   ];
+
+  // Affichage fiche en mode view
+  if (mode === 'view') {
+    const statutInfo = statuts.find(s => s.value === formData.statut);
+
+    return (
+      <Box sx={{ mt: 1 }}>
+        {/* En-tête de la fiche */}
+        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f8fafc', borderRadius: 2, border: '1px solid #e2e8f0' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+            <BusinessIcon sx={{ color: '#006400', mr: 2, fontSize: 32 }} />
+            <Box>
+              <Typography variant="h5" sx={{ fontWeight: 600, color: '#1e293b', mb: 0.5 }}>
+                {formData.nom || 'Marque sans nom'}
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Chip
+                  label={statutInfo ? statutInfo.label : 'Inconnu'}
+                  size="small"
+                  sx={{
+                    bgcolor: `${statutInfo ? statutInfo.color : '#999'}20`,
+                    color: statutInfo ? statutInfo.color : '#999',
+                    fontWeight: 500,
+                    fontSize: '0.75rem'
+                  }}
+                />
+                {formData.pays_origine && (
+                  <Typography variant="body2" color="text.secondary">
+                    📍 {formData.pays_origine}
+                  </Typography>
+                )}
+              </Box>
+            </Box>
+          </Box>
+        </Paper>
+
+        {/* Section Description */}
+        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+            <DescriptionIcon sx={{ color: '#006400', mr: 1 }} />
+            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
+              Description
+            </Typography>
+          </Box>
+          <Divider sx={{ mb: 2 }} />
+          <Typography variant="body1" sx={{ lineHeight: 1.6 }}>
+            {formData.description || 'Aucune description disponible'}
+          </Typography>
+        </Paper>
+
+        {/* Section Informations techniques */}
+        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+            <InfoIcon sx={{ color: '#006400', mr: 1 }} />
+            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
+              Informations techniques
+            </Typography>
+          </Box>
+          <Divider sx={{ mb: 2 }} />
+          <Grid container spacing={3}>
+            <Grid item xs={12} md={6}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Site web
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                <LinkIcon sx={{ color: '#999', mr: 1, fontSize: 18 }} />
+                {formData.site_web ? (
+                  <Typography variant="body1" sx={{ wordBreak: 'break-all' }}>
+                    {formData.site_web}
+                  </Typography>
+                ) : (
+                  <Typography variant="body1" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                    Non spécifié
+                  </Typography>
+                )}
+              </Box>
+            </Grid>
+            <Grid item xs={12} md={6}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Pays d'origine
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                <LanguageIcon sx={{ color: '#999', mr: 1, fontSize: 18 }} />
+                {formData.pays_origine ? (
+                  <Typography variant="body1">
+                    {formData.pays_origine}
+                  </Typography>
+                ) : (
+                  <Typography variant="body1" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                    Non spécifié
+                  </Typography>
+                )}
+              </Box>
+            </Grid>
+            <Grid item xs={12} md={6}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Statut
+              </Typography>
+              <Chip
+                label={statutInfo ? statutInfo.label : 'Inconnu'}
+                size="small"
+                sx={{
+                  bgcolor: `${statutInfo ? statutInfo.color : '#999'}20`,
+                  color: statutInfo ? statutInfo.color : '#999',
+                  fontWeight: 500
+                }}
+              />
+            </Grid>
+          </Grid>
+        </Paper>
+
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center', fontStyle: 'italic' }}>
+          Fiche en lecture seule
+        </Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box>

@@ -29,6 +29,10 @@ const Projet = sequelize.define('Projet', {
   },
   budget: {
     type: DataTypes.DECIMAL(10, 2)
+  },
+  service: {
+    type: DataTypes.STRING(100),
+    allowNull: true
   }
 }, {
   tableName: 'projets',

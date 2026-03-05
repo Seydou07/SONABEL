@@ -22,15 +22,19 @@ import {
   Edit as EditIcon,
   Delete as DeleteIcon,
   Visibility as ViewIcon,
-  Search as SearchIcon
+  Search as SearchIcon,
+  Download as DownloadIcon
 } from '@mui/icons-material';
+
+import ExcelJS from 'exceljs';
+import { saveAs } from 'file-saver';
 
 import FormModal from '../../components/Modals/FormModal';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import MaterielModal from './MaterielModal';
 import materielService from '../../services/materielService';
 
-const MaterielsPage = () => {
+const MaterielsPage = ({ userRole }) => {
   const [materiels, setMateriels] = useState([]);
   const [filteredMateriels, setFilteredMateriels] = useState([]);
   const [types, setTypes] = useState([]);
@@ -119,13 +123,70 @@ const MaterielsPage = () => {
       handleCloseModal();
       loadAllData();
     } catch (error) {
+      console.error('Erreur handleSubmit:', error);
       const errorMessage = error.response?.data?.message || 'Une erreur est survenue';
-      showSnackbar(errorMessage, 'error');
+      const errorDetails = error.response?.data?.details ? ` : ${error.response.data.details}` : '';
+      showSnackbar(errorMessage + errorDetails, 'error');
     }
   };
 
   const handleDelete = (id) => {
     setConfirmDelete({ open: true, id });
+  };
+
+  const handleExport = async () => {
+    try {
+      setLoading(true);
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet('Matériels');
+
+      worksheet.columns = [
+        { header: 'LIBELLÉ', key: 'libelle', width: 25 },
+        { header: 'N° SÉRIE', key: 'serie', width: 20 },
+        { header: 'TYPE', key: 'type', width: 15 },
+        { header: 'MARQUE', key: 'marque', width: 15 },
+        { header: 'ÉTAT', key: 'etat', width: 15 },
+        { header: 'LOCALISATION', key: 'loc', width: 20 },
+        { header: 'STATUT', key: 'statut', width: 15 }
+      ];
+
+      const headerRow = worksheet.getRow(1);
+      headerRow.height = 30;
+      headerRow.eachCell((cell) => {
+        cell.font = { bold: true, color: { argb: 'FFFFFF' }, size: 11 };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '006400' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      });
+
+      filteredMateriels.forEach((m, index) => {
+        const isAffecte = m.Affectations && m.Affectations.length > 0;
+        const row = worksheet.addRow({
+          libelle: m.libelle || '—',
+          serie: m.numero_serie || '—',
+          type: m.TypeMateriel?.nom || '—',
+          marque: m.Marque?.nom || '—',
+          etat: m.EtatMateriel?.libelle || '—',
+          loc: m.Localisation?.nom || '—',
+          statut: isAffecte ? 'Affecté' : 'Disponible'
+        });
+        row.height = 25;
+        row.alignment = { vertical: 'middle' };
+        if (index % 2 === 0) {
+          row.eachCell((cell) => {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F2F2F2' } };
+          });
+        }
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      saveAs(new Blob([buffer]), `Materiels_${new Date().toISOString().split('T')[0]}.xlsx`);
+      showSnackbar('Export Excel réussi');
+    } catch (error) {
+      console.error('Export Error:', error);
+      showSnackbar('Erreur lors de l\'export', 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleChangePage = (event, newPage) => {
@@ -141,21 +202,24 @@ const MaterielsPage = () => {
     {
       field: 'libelle',
       headerName: 'Libellé',
-      width: 180,
+      flex: 1.5,
+      minWidth: 150,
       sortable: false,
       disableColumnMenu: true
     },
     {
       field: 'numero_serie',
       headerName: 'N° Série',
-      width: 140,
+      flex: 1,
+      minWidth: 120,
       sortable: false,
       disableColumnMenu: true
     },
     {
       field: 'type_id',
       headerName: 'Type',
-      width: 130,
+      flex: 1,
+      minWidth: 120,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => {
@@ -170,7 +234,8 @@ const MaterielsPage = () => {
     {
       field: 'etat_id',
       headerName: 'État',
-      width: 120,
+      flex: 1,
+      minWidth: 100,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => {
@@ -196,7 +261,8 @@ const MaterielsPage = () => {
     {
       field: 'localisation_id',
       headerName: 'Localisation',
-      width: 140,
+      flex: 1,
+      minWidth: 130,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => {
@@ -211,7 +277,8 @@ const MaterielsPage = () => {
     {
       field: 'marque_id',
       headerName: 'Marque',
-      width: 120,
+      flex: 1,
+      minWidth: 120,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => {
@@ -224,9 +291,43 @@ const MaterielsPage = () => {
       }
     },
     {
+      field: 'service',
+      headerName: 'Service',
+      flex: 1,
+      minWidth: 120,
+      sortable: false,
+      disableColumnMenu: true
+    },
+    {
+      field: 'statut_affectation',
+      headerName: 'Statut',
+      flex: 0.8,
+      minWidth: 110,
+      sortable: false,
+      disableColumnMenu: true,
+      renderCell: (params) => {
+        const isAffecte = params.row.Affectations && params.row.Affectations.length > 0;
+        const color = isAffecte ? '#ef4444' : '#10b981'; // Rouge si affecté, Vert si dispo
+        return (
+          <Chip
+            label={isAffecte ? 'Affecté' : 'Disponible'}
+            size="small"
+            sx={{
+              bgcolor: `${color}20`,
+              color: color,
+              fontWeight: 600,
+              fontSize: '0.75rem',
+              height: 24
+            }}
+          />
+        );
+      }
+    },
+    {
       field: 'actions',
       headerName: 'Actions',
-      width: 150,
+      flex: 0.8,
+      minWidth: 130,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => (
@@ -236,26 +337,27 @@ const MaterielsPage = () => {
               <ViewIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Modifier">
-            <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-              <EditIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Supprimer">
-            <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {userRole !== 'user' && (
+            <Tooltip title="Modifier">
+              <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {userRole !== 'user' && (
+            <Tooltip title="Supprimer">
+              <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Stack>
       )
     }
   ];
 
   return (
-    <Box>
-      <Typography variant="h4" sx={{ fontWeight: 600, color: '#1e293b', mb: 3 }}>
-        Gestion des Matériels
-      </Typography>
+    <Box sx={{ p: 3 }}>
 
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <TextField
@@ -266,22 +368,55 @@ const MaterielsPage = () => {
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
-                <SearchIcon sx={{ color: '#999' }} />
+                <SearchIcon sx={{ color: '#2196f3' }} />
               </InputAdornment>
             ),
-            sx: { borderRadius: 2, width: 300 }
+            sx: { 
+              borderRadius: 2, 
+              width: 300,
+              '& .MuiOutlinedInput-root': {
+                '& fieldset': {
+                  borderColor: '#2196f3',
+                  borderWidth: '1px'
+                },
+                '&:hover fieldset': {
+                  borderColor: '#1976d2',
+                  borderWidth: '1px'
+                },
+                '&.Mui-focused fieldset': {
+                  borderColor: '#1976d2',
+                  borderWidth: '2px'
+                }
+              }
+            }
           }}
           size="small"
         />
 
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => handleOpenModal('add')}
-          sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005000' } }}
-        >
-          Nouveau matériel
-        </Button>
+        <Stack direction="row" spacing={1}>
+          <Button
+            variant="outlined"
+            startIcon={<DownloadIcon />}
+            onClick={handleExport}
+            sx={{ color: '#006400', borderColor: '#006400' }}
+          >
+            Export Excel
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => handleOpenModal('add')}
+            sx={{ 
+              bgcolor: '#006400', 
+              '&:hover': { bgcolor: '#005000' },
+              boxShadow: '0 2px 4px rgba(0,100,0,0.2)',
+              fontWeight: 600,
+              px: 2
+            }}
+          >
+            Nouveau matériel
+          </Button>
+        </Stack>
       </Box>
 
       <Paper sx={{ width: '100%', borderRadius: 2, overflow: 'hidden' }}>
@@ -356,7 +491,7 @@ const MaterielsPage = () => {
         }
         onSubmit={modalMode !== 'view' ? handleSubmit : null}
         submitText={modalMode === 'add' ? 'Ajouter' : modalMode === 'edit' ? 'Modifier' : ''}
-        maxWidth="sm"
+        maxWidth="md"
       >
         <MaterielModal
           mode={modalMode}

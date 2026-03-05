@@ -57,6 +57,14 @@ const Materiel = sequelize.define('Materiel', {
       model: 'marques',
       key: 'id'
     }
+  },
+  description: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  service: {
+    type: DataTypes.STRING(100),
+    allowNull: true
   }
 }, {
   tableName: 'materiels',

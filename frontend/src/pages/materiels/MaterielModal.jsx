@@ -12,7 +12,8 @@ import {
   Typography,
   Grid,
   Paper,
-  Chip
+  Chip,
+  Autocomplete
 } from '@mui/material';
 import ComputerIcon from '@mui/icons-material/Computer';
 import BuildIcon from '@mui/icons-material/Build';
@@ -20,6 +21,8 @@ import LocationOnIcon from '@mui/icons-material/LocationOn';
 import CategoryIcon from '@mui/icons-material/Category';
 import EventIcon from '@mui/icons-material/Event';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
+import LabelIcon from '@mui/icons-material/Label';
+import BusinessIcon from '@mui/icons-material/Business';
 
 const MaterielModal = ({ mode, initialData, types, etats, localisations, marques, projets }) => {
   const [formData, setFormData] = useState({
@@ -32,10 +35,17 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
     localisation_id: '',
     id_projet: '',
     marque_id: '',
-    description: ''
+    description: '',
+    service: ''
   });
 
   const [errors, setErrors] = useState({});
+
+  // États pour les Autocomplete
+  const [selectedType, setSelectedType] = useState(null);
+  const [selectedMarque, setSelectedMarque] = useState(null);
+  const [selectedLocalisation, setSelectedLocalisation] = useState(null);
+  const [selectedProjet, setSelectedProjet] = useState(null);
 
   useEffect(() => {
     if (initialData) {
@@ -44,15 +54,49 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
         numero_serie: initialData.numero_serie || '',
         type_id: initialData.type_id || '',
         etat_id: initialData.etat_id || '',
-        date_acquisition: initialData.date_acquisition || '',
+        date_acquisition: initialData.date_acquisition ? initialData.date_acquisition.split('T')[0] : '',
         valeur: initialData.valeur || '',
         localisation_id: initialData.localisation_id || '',
         id_projet: initialData.id_projet || '',
         marque_id: initialData.marque_id || '',
-        description: initialData.description || ''
+        description: initialData.description || '',
+        service: initialData.service || ''
       });
+
+      // Initialiser les sélections Autocomplete
+      if (initialData.type_id && types) {
+        setSelectedType(types.find(t => t.id === initialData.type_id) || null);
+      }
+      if (initialData.marque_id && marques) {
+        setSelectedMarque(marques.find(m => m.id === initialData.marque_id) || null);
+      }
+      if (initialData.localisation_id && localisations) {
+        setSelectedLocalisation(localisations.find(l => l.id === initialData.localisation_id) || null);
+      }
+      if (initialData.id_projet && projets) {
+        setSelectedProjet(projets.find(p => p.id === initialData.id_projet) || null);
+      }
+    } else {
+      // Reset
+      setFormData({
+        libelle: '',
+        numero_serie: '',
+        type_id: '',
+        etat_id: '',
+        date_acquisition: '',
+        valeur: '',
+        localisation_id: '',
+        id_projet: '',
+        marque_id: '',
+        description: '',
+        service: ''
+      });
+      setSelectedType(null);
+      setSelectedMarque(null);
+      setSelectedLocalisation(null);
+      setSelectedProjet(null);
     }
-  }, [initialData]);
+  }, [initialData, types, marques, localisations, projets]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -62,44 +106,27 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
     }
   };
 
-  const validate = () => {
-    const newErrors = {};
-    if (!formData.libelle) newErrors.libelle = 'Le libellé est requis';
-    if (!formData.numero_serie) newErrors.numero_serie = 'Le numéro de série est requis';
-    if (!formData.type_id) newErrors.type_id = 'Le type est requis';
-    if (!formData.etat_id) newErrors.etat_id = "L'état est requis";
-    if (!formData.localisation_id) newErrors.localisation_id = 'La localisation est requise';
-    if (!formData.id_projet) newErrors.id_projet = 'Le projet est requis';
-    
-    return newErrors;
-  };
-
   const isReadOnly = mode === 'view';
 
   // Fonctions pour obtenir les labels à partir des IDs
   const getTypeLabel = (typeId) => {
     const type = types?.find(t => t.id === typeId);
-    return type ? type.nom : '—';
+    return type ? type.nom : 'Aucun';
   };
 
   const getEtatLabel = (etatId) => {
     const etat = etats?.find(e => e.id === etatId);
-    return etat ? etat.libelle : '—';
+    return etat ? etat.libelle : 'Aucun';
   };
 
   const getMarqueLabel = (marqueId) => {
     const marque = marques?.find(m => m.id === marqueId);
-    return marque ? marque.nom : '—';
+    return marque ? marque.nom : 'Aucun';
   };
 
   const getLocalisationLabel = (localisationId) => {
     const localisation = localisations?.find(l => l.id === localisationId);
-    return localisation ? localisation.nom : '—';
-  };
-
-  const getProjetLabel = (projetId) => {
-    const projet = projets?.find(p => p.id === projetId);
-    return projet ? projet.nom : '—';
+    return localisation ? localisation.nom : 'Aucun';
   };
 
   // Affichage "fiche" claire en mode view
@@ -116,27 +143,21 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
           <Divider sx={{ mb: 2 }} />
           <Grid container spacing={2}>
             <Grid item xs={12}>
+              <Typography variant="body2" color="text.secondary">Libellé</Typography>
               <Typography variant="h6" sx={{ fontWeight: 600 }}>
                 {formData.libelle || '—'}
               </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                {formData.description || 'Aucune description'}
-              </Typography>
             </Grid>
             <Grid item xs={12} sm={6}>
-              <Typography variant="body2" color="text.secondary">
-                Numéro de série
-              </Typography>
+              <Typography variant="body2" color="text.secondary">Numéro de série</Typography>
               <Typography variant="body1" sx={{ fontWeight: 500 }}>
                 {formData.numero_serie || '—'}
               </Typography>
             </Grid>
             <Grid item xs={12} sm={6}>
-              <Typography variant="body2" color="text.secondary">
-                Marque
-              </Typography>
+              <Typography variant="body2" color="text.secondary">Service</Typography>
               <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                {getMarqueLabel(formData.marque_id)}
+                {formData.service || '—'}
               </Typography>
             </Grid>
           </Grid>
@@ -151,18 +172,20 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
           </Box>
           <Divider sx={{ mb: 2 }} />
           <Grid container spacing={2}>
-            <Grid item xs={12} sm={6}>
-              <Typography variant="body2" color="text.secondary">
-                Type
-              </Typography>
+            <Grid item xs={12} sm={4}>
+              <Typography variant="body2" color="text.secondary">Type</Typography>
               <Typography variant="body1" sx={{ fontWeight: 500 }}>
                 {getTypeLabel(formData.type_id)}
               </Typography>
             </Grid>
-            <Grid item xs={12} sm={6}>
-              <Typography variant="body2" color="text.secondary">
-                État
+            <Grid item xs={12} sm={4}>
+              <Typography variant="body2" color="text.secondary">Marque</Typography>
+              <Typography variant="body1" sx={{ fontWeight: 500 }}>
+                {getMarqueLabel(formData.marque_id)}
               </Typography>
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <Typography variant="body2" color="text.secondary">État</Typography>
               <Box sx={{ mt: 0.5 }}>
                 <Chip
                   label={getEtatLabel(formData.etat_id)}
@@ -180,29 +203,55 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
           </Grid>
         </Paper>
 
-        <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
+        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-            <LocationOnIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-              Localisation et projet
+            <Box sx={{ bgcolor: '#00640015', p: 1, borderRadius: 1, mr: 2, display: 'flex' }}>
+              <LocationOnIcon sx={{ color: '#006400' }} />
+            </Box>
+            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
+              Localisation & Projet
             </Typography>
           </Box>
           <Divider sx={{ mb: 2 }} />
-          <Grid container spacing={2}>
+          <Grid container spacing={3}>
+            <Grid item xs={12}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Détenteur actuel
+              </Typography>
+              <Box sx={{ p: 2, bgcolor: (initialData?.Affectations?.[0]?.Agent || initialData?.affectations?.[0]?.agent) ? '#f0fdf4' : '#f8fafc', borderRadius: 1, border: '1px solid', borderColor: (initialData?.Affectations?.[0]?.Agent || initialData?.affectations?.[0]?.agent) ? '#86efac' : '#e2e8f0' }}>
+                <Typography variant="body1" sx={{ fontWeight: 600, color: (initialData?.Affectations?.[0]?.Agent || initialData?.affectations?.[0]?.agent) ? '#166534' : '#64748b' }}>
+                  {(() => {
+                    const aff = initialData?.Affectations?.[0] || initialData?.affectations?.[0];
+                    const agent = aff?.Agent || aff?.agent;
+                    if (agent) {
+                      return `${agent.nom || ''} ${agent.prenom || ''} (${agent.matricule || 'Sans matricule'})`;
+                    }
+                    return 'Aucun';
+                  })()}
+                </Typography>
+              </Box>
+            </Grid>
+
             <Grid item xs={12} sm={6}>
-              <Typography variant="body2" color="text.secondary">
-                Localisation
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                Localisation / Magasin
               </Typography>
               <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                {getLocalisationLabel(formData.localisation_id)}
+                {initialData?.Localisation?.nom || 'Aucun'}
+                {initialData?.Localisation?.ville ? ` (${initialData.Localisation.ville})` : ''}
               </Typography>
             </Grid>
             <Grid item xs={12} sm={6}>
-              <Typography variant="body2" color="text.secondary">
-                Projet assigné
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                Projet affecté
               </Typography>
               <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                {getProjetLabel(formData.id_projet)}
+                {(() => {
+                  const aff = initialData?.Affectations?.[0] || initialData?.affectations?.[0];
+                  const agent = aff?.Agent || aff?.agent;
+                  const proj = agent?.projet || agent?.Projet || initialData?.Projet || initialData?.projet;
+                  return proj?.nom || 'Aucun';
+                })()}
               </Typography>
             </Grid>
           </Grid>
@@ -255,9 +304,9 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
           </Typography>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
+
         <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
+          <Grid item xs={12}>
             <TextField
               fullWidth
               label="Libellé *"
@@ -271,7 +320,7 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
               size="small"
             />
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid item xs={12}>
             <TextField
               fullWidth
               label="Numéro de série *"
@@ -298,6 +347,18 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
               rows={2}
             />
           </Grid>
+          <Grid item xs={12}>
+            <TextField
+              fullWidth
+              label="Service"
+              name="service"
+              value={formData.service}
+              onChange={handleChange}
+              disabled={isReadOnly}
+              size="small"
+              placeholder="ex: SONABEL, DRH..."
+            />
+          </Grid>
         </Grid>
       </Paper>
 
@@ -310,28 +371,57 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
           </Typography>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
+
         <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <FormControl fullWidth size="small" error={!!errors.type_id}>
-              <InputLabel>Type *</InputLabel>
-              <Select
-                name="type_id"
-                value={formData.type_id}
-                onChange={handleChange}
-                label="Type *"
-                disabled={isReadOnly}
-                required
-              >
-                <MenuItem value="">Sélectionnez un type</MenuItem>
-                {types && types.map((t) => (
-                  <MenuItem key={t.id} value={t.id}>{t.nom}</MenuItem>
-                ))}
-              </Select>
-              {errors.type_id && <FormHelperText>{errors.type_id}</FormHelperText>}
-            </FormControl>
+          {/* Type - AUTOCOMPLETE */}
+          <Grid item xs={12}>
+            <Autocomplete
+              fullWidth
+              options={types || []}
+              getOptionLabel={(option) => option.nom || ''}
+              value={selectedType}
+              onChange={(event, newValue) => {
+                setFormData(prev => ({ ...prev, type_id: newValue ? newValue.id : '' }));
+                setSelectedType(newValue);
+              }}
+              disabled={isReadOnly}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Type *"
+                  size="small"
+                  error={!!errors.type_id}
+                  helperText={errors.type_id}
+                  required
+                />
+              )}
+            />
           </Grid>
-          <Grid item xs={12} md={6}>
+
+          {/* Marque - AUTOCOMPLETE */}
+          <Grid item xs={12}>
+            <Autocomplete
+              fullWidth
+              options={marques || []}
+              getOptionLabel={(option) => option.nom || ''}
+              value={selectedMarque}
+              onChange={(event, newValue) => {
+                setFormData(prev => ({ ...prev, marque_id: newValue ? newValue.id : '' }));
+                setSelectedMarque(newValue);
+              }}
+              disabled={isReadOnly}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Marque"
+                  size="small"
+                />
+              )}
+            />
+          </Grid>
+
+          {/* État - SELECT */}
+          <Grid item xs={12}>
             <FormControl fullWidth size="small" error={!!errors.etat_id}>
               <InputLabel>État *</InputLabel>
               <Select
@@ -350,23 +440,6 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
               {errors.etat_id && <FormHelperText>{errors.etat_id}</FormHelperText>}
             </FormControl>
           </Grid>
-          <Grid item xs={12} md={6}>
-            <FormControl fullWidth size="small">
-              <InputLabel>Marque</InputLabel>
-              <Select
-                name="marque_id"
-                value={formData.marque_id}
-                onChange={handleChange}
-                label="Marque"
-                disabled={isReadOnly}
-              >
-                <MenuItem value="">Sélectionnez une marque</MenuItem>
-                {marques && marques.map((m) => (
-                  <MenuItem key={m.id} value={m.id}>{m.nom}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Grid>
         </Grid>
       </Paper>
 
@@ -379,45 +452,52 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
           </Typography>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
+
         <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <FormControl fullWidth size="small" error={!!errors.localisation_id}>
-              <InputLabel>Localisation *</InputLabel>
-              <Select
-                name="localisation_id"
-                value={formData.localisation_id}
-                onChange={handleChange}
-                label="Localisation *"
-                disabled={isReadOnly}
-                required
-              >
-                <MenuItem value="">Sélectionnez une localisation</MenuItem>
-                {localisations && localisations.map((l) => (
-                  <MenuItem key={l.id} value={l.id}>{l.nom}</MenuItem>
-                ))}
-              </Select>
-              {errors.localisation_id && <FormHelperText>{errors.localisation_id}</FormHelperText>}
-            </FormControl>
+          {/* Localisation - AUTOCOMPLETE */}
+          <Grid item xs={12}>
+            <Autocomplete
+              fullWidth
+              options={localisations || []}
+              getOptionLabel={(option) => option.nom || ''}
+              value={selectedLocalisation}
+              onChange={(event, newValue) => {
+                setFormData(prev => ({ ...prev, localisation_id: newValue ? newValue.id : '' }));
+                setSelectedLocalisation(newValue);
+              }}
+              disabled={isReadOnly}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Localisation / Magasin"
+                  size="small"
+                  fullWidth
+                />
+              )}
+            />
           </Grid>
-          <Grid item xs={12} md={6}>
-            <FormControl fullWidth size="small" error={!!errors.id_projet}>
-              <InputLabel>Projet *</InputLabel>
-              <Select
-                name="id_projet"
-                value={formData.id_projet}
-                onChange={handleChange}
-                label="Projet *"
-                disabled={isReadOnly}
-                required
-              >
-                <MenuItem value="">Sélectionnez un projet</MenuItem>
-                {projets && projets.map((p) => (
-                  <MenuItem key={p.id} value={p.id}>{p.nom}</MenuItem>
-                ))}
-              </Select>
-              {errors.id_projet && <FormHelperText>{errors.id_projet}</FormHelperText>}
-            </FormControl>
+
+          {/* Projet - AUTOCOMPLETE */}
+          <Grid item xs={12}>
+            <Autocomplete
+              fullWidth
+              options={projets || []}
+              getOptionLabel={(option) => option.nom || ''}
+              value={selectedProjet}
+              onChange={(event, newValue) => {
+                setFormData(prev => ({ ...prev, id_projet: newValue ? newValue.id : '' }));
+                setSelectedProjet(newValue);
+              }}
+              disabled={isReadOnly}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Projet"
+                  size="small"
+                  fullWidth
+                />
+              )}
+            />
           </Grid>
         </Grid>
       </Paper>
@@ -431,7 +511,7 @@ const MaterielModal = ({ mode, initialData, types, etats, localisations, marques
           </Typography>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
+
         <Grid container spacing={2}>
           <Grid item xs={12} md={6}>
             <TextField

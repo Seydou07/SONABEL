@@ -10,12 +10,17 @@ const Localisation = require('./Localisation');
 const EtatMateriel = require('./EtatMateriel');
 const Materiel = require('./Materiel');
 const PvReception = require('./PvReception');
+const PvReceptionAffectation = require('./PvReceptionAffectation');
 const Historique = require('./Historique');
 const Affectation = require('./Affectation');
 
-// Associations
+// Associations existantes
 Fonction.hasMany(Agent, { foreignKey: 'fonction_id' });
 Agent.belongsTo(Fonction, { foreignKey: 'fonction_id' });
+
+// Association Agent-Projet (un seul projet)
+Projet.hasMany(Agent, { foreignKey: 'projet_id', as: 'agents' }); // ← CECI PERMET À UN PROJET D'AVOIR PLUSIEURS AGENTS
+Agent.belongsTo(Projet, { foreignKey: 'projet_id', as: 'projet' });
 
 TypeMateriel.hasMany(Materiel, { foreignKey: 'type_id' });
 Materiel.belongsTo(TypeMateriel, { foreignKey: 'type_id' });
@@ -38,7 +43,7 @@ PvReception.belongsTo(Projet, { foreignKey: 'projet_id' });
 Materiel.hasMany(Historique, { foreignKey: 'materiel_id' });
 Historique.belongsTo(Materiel, { foreignKey: 'materiel_id' });
 
-// Associations Historique avec alias (utilisés dans historiqueController)
+// Associations Historique avec alias
 Historique.belongsTo(Agent, { as: 'ancienAgent', foreignKey: 'ancien_agent_id' });
 Historique.belongsTo(Agent, { as: 'nouvelAgent', foreignKey: 'nouvel_agent_id' });
 Historique.belongsTo(Projet, { as: 'ancienProjet', foreignKey: 'ancien_projet_id' });
@@ -50,8 +55,9 @@ Affectation.belongsTo(Materiel, { foreignKey: 'materiel_id' });
 Agent.hasMany(Affectation, { foreignKey: 'agent_id' });
 Affectation.belongsTo(Agent, { foreignKey: 'agent_id' });
 
-Projet.hasMany(Affectation, { foreignKey: 'projet_id' });
-Affectation.belongsTo(Projet, { foreignKey: 'projet_id' });
+// Associations pour PvReceptionAffectation
+Affectation.hasMany(PvReceptionAffectation, { foreignKey: 'affectation_id', as: 'pvReception' });
+PvReceptionAffectation.belongsTo(Affectation, { foreignKey: 'affectation_id' });
 
 module.exports = {
   sequelize,
@@ -66,5 +72,6 @@ module.exports = {
   EtatMateriel,
   Materiel,
   PvReception,
+  PvReceptionAffectation,
   Historique
 };

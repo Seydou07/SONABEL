@@ -14,6 +14,7 @@ const configRoutes = require('./routes/configRoutes');
 const pvRoutes = require('./routes/pvRoutes');
 const historiqueRoutes = require('./routes/historiqueRoutes');
 const statsRoutes = require('./routes/statsRoutes');
+const userRoutes = require('./routes/userRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -41,6 +42,7 @@ app.use('/api/config', configRoutes);
 app.use('/api/pv', pvRoutes);
 app.use('/api/historique', historiqueRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/users', userRoutes);
 
 // Gestion des routes non trouvées
 app.use('*', (req, res) => {
@@ -54,7 +56,7 @@ app.use('*', (req, res) => {
 sequelize.authenticate()
   .then(() => {
     console.log('✅ Connexion à la base de données réussie');
-    return sequelize.sync({ alter: true });
+    return sequelize.sync();
   })
   .then(() => {
     console.log('✅ Modèles synchronisés');

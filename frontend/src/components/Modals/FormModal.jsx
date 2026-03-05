@@ -31,37 +31,43 @@ const FormModal = ({
       onClose={onClose}
       maxWidth={maxWidth}
       fullWidth={fullWidth}
+      sx={{
+        '& .MuiDialog-container': {
+          marginLeft: { sm: 'var(--sidebar-width, 260px)', xs: 0 },
+          width: { sm: 'calc(100% - var(--sidebar-width, 260px))', xs: '100%' },
+          transition: 'all 0.2s ease-in-out',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center'
+        }
+      }}
       PaperProps={{
         sx: {
           borderRadius: 3,
           boxShadow: '0 20px 40px rgba(0,0,0,0.1)',
           margin: 2,
           maxHeight: 'calc(100% - 64px)',
-          position: 'fixed',
-          top: '50%',
-          left: '50%',
-          transform: 'translate(-50%, -50%) !important',
           width: '100%'
         }
       }}
     >
-      <DialogTitle sx={{ 
-        m: 0, 
-        p: 2.5, 
-        bgcolor: '#f8fafc',
-        borderBottom: '1px solid #e2e8f0',
+      <DialogTitle sx={{
+        m: 0,
+        p: 2.5,
+        bgcolor: '#006400',
+        borderBottom: '1px solid #005000',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between'
       }}>
-        <Typography variant="h6" component="span" sx={{ fontWeight: 600, color: '#1e293b' }}>
+        <Typography variant="h6" component="span" sx={{ fontWeight: 600, color: '#fff' }}>
           {title}
         </Typography>
         <IconButton
           onClick={onClose}
           sx={{
-            color: '#64748b',
-            '&:hover': { bgcolor: '#f1f5f9' }
+            color: '#fff',
+            '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.1)' }
           }}
         >
           <CloseIcon />
@@ -73,7 +79,13 @@ const FormModal = ({
         if (onSubmit) {
           const formData = new FormData(e.currentTarget);
           const data = Object.fromEntries(formData.entries());
-          onSubmit(data);
+          // Si le formulaire contient des champs natifs, on passe les données
+          // Sinon (cas des composants React contrôlés), on appelle sans args
+          if (Object.keys(data).length > 0) {
+            onSubmit(data);
+          } else {
+            onSubmit();
+          }
         }
       }}>
         <DialogContent sx={{ p: 3 }}>
@@ -81,8 +93,8 @@ const FormModal = ({
         </DialogContent>
 
         <DialogActions sx={{ p: 2.5, pt: 0, gap: 2 }}>
-          <Button 
-            onClick={onClose} 
+          <Button
+            onClick={onClose}
             variant="outlined"
             sx={{
               borderColor: '#e2e8f0',
@@ -93,8 +105,8 @@ const FormModal = ({
             Annuler
           </Button>
           {onSubmit && (
-            <Button 
-              type="submit" 
+            <Button
+              type="submit"
               variant="contained"
               sx={{
                 bgcolor: '#006400',

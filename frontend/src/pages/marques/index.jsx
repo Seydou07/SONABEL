@@ -13,7 +13,9 @@ import {
   TextField,
   TablePagination,
   Stack,
-  Chip
+  Chip,
+  Divider,
+  Grid
 } from '@mui/material';
 import { DataGrid } from '@mui/x-data-grid';
 import { frFR } from '@mui/x-data-grid/locales';
@@ -22,14 +24,17 @@ import {
   Edit as EditIcon,
   Delete as DeleteIcon,
   Visibility as ViewIcon,
-  Search as SearchIcon
+  Search as SearchIcon,
+  Business as BusinessIcon,
+  Info as InfoIcon
 } from '@mui/icons-material';
 
 import FormModal from '../../components/Modals/FormModal';
+import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import MarqueModal from './MarqueModal';
 import marqueService from '../../services/marqueService';
 
-const MarquesPage = () => {
+const MarquesPage = ({ userRole }) => {
   const [marques, setMarques] = useState([]);
   const [filteredMarques, setFilteredMarques] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -38,6 +43,7 @@ const MarquesPage = () => {
   const [modalMode, setModalMode] = useState('add');
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [searchTerm, setSearchTerm] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -104,16 +110,8 @@ const MarquesPage = () => {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm('Voulez-vous vraiment supprimer cette marque ?')) {
-      try {
-        await marqueService.delete(id);
-        showSnackbar('Marque supprimée avec succès');
-        loadMarques();
-      } catch (error) {
-        showSnackbar('Erreur lors de la suppression', 'error');
-      }
-    }
+  const handleDelete = (id) => {
+    setConfirmDelete({ open: true, id });
   };
 
   const handleChangePage = (event, newPage) => {
@@ -145,14 +143,16 @@ const MarquesPage = () => {
     {
       field: 'nom',
       headerName: 'Nom de la marque',
-      flex: 2,
+      flex: 1.5,  // ← Réduit de 2 à 1.5
+      minWidth: 200, // ← Ajout d'une largeur minimale
       sortable: false,
       disableColumnMenu: true
     },
     {
       field: 'actions',
       headerName: 'Actions',
-      flex: 1,
+      flex: 0.8,  // ← Réduit de 1 à 0.8
+      minWidth: 140, // ← Largeur minimale pour les actions
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => (
@@ -163,30 +163,29 @@ const MarquesPage = () => {
             </IconButton>
           </Tooltip>
 
-          <Tooltip title="Modifier">
-            <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-              <EditIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {userRole !== 'user' && (
+            <Tooltip title="Modifier">
+              <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
 
-          <Tooltip title="Supprimer">
-            <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {userRole !== 'user' && (
+            <Tooltip title="Supprimer">
+              <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Stack>
       )
     }
   ];
-
-
   return (
-    <Box>
-      <Typography variant="h4" sx={{ fontWeight: 600, color: '#1e293b', mb: 3 }}>
-        Gestion des Marques
-      </Typography>
+    <Box sx={{ p: 3 }}>
 
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+      <Box sx={{ maxWidth: 600, mx: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <TextField
           variant="outlined"
           placeholder="Rechercher une marque..."
@@ -195,10 +194,27 @@ const MarquesPage = () => {
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
-                <SearchIcon sx={{ color: '#999' }} />
+                <SearchIcon sx={{ color: '#2196f3' }} />
               </InputAdornment>
             ),
-            sx: { borderRadius: 2, width: 300 }
+            sx: { 
+              borderRadius: 2, 
+              width: 250,
+              '& .MuiOutlinedInput-root': {
+                '& fieldset': {
+                  borderColor: '#2196f3',
+                  borderWidth: '1px'
+                },
+                '&:hover fieldset': {
+                  borderColor: '#1976d2',
+                  borderWidth: '1px'
+                },
+                '&.Mui-focused fieldset': {
+                  borderColor: '#1976d2',
+                  borderWidth: '2px'
+                }
+              }
+            }
           }}
           size="small"
         />
@@ -207,72 +223,80 @@ const MarquesPage = () => {
           variant="contained"
           startIcon={<AddIcon />}
           onClick={() => handleOpenModal('add')}
-          sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005000' } }}
+          sx={{ 
+              bgcolor: '#006400', 
+              '&:hover': { bgcolor: '#005000' },
+              boxShadow: '0 2px 4px rgba(0,100,0,0.2)',
+              fontWeight: 600,
+              px: 2
+            }}
         >
           Nouvelle marque
         </Button>
       </Box>
 
-      <Paper sx={{ width: '100%', borderRadius: 2, overflow: 'hidden' }}>
-        <DataGrid
-          rows={filteredMarques}
-          columns={columns}
-          rowCount={filteredMarques.length}
-          loading={loading}
-          disableSelectionOnClick
-          disableColumnMenu={true}
-          disableColumnFilter={true}
-          disableColumnSelector={true}
-          disableDensitySelector={true}
-          hideFooter={true}
-          sx={{
-            border: 'none',
-            '& .MuiDataGrid-columnHeaders': {
-              bgcolor: '#f8f9fa',
-              borderBottom: '2px solid #e0e0e0',
-              minHeight: '48px !important'
-            },
-            '& .MuiDataGrid-columnHeader': {
-              '&:focus': { outline: 'none' },
-              '&:focus-within': { outline: 'none' }
-            },
-            '& .MuiDataGrid-cell': {
-              borderBottom: '1px solid #f0f0f0',
-              '&:focus': { outline: 'none' }
-            },
-            '& .MuiDataGrid-row:hover': {
-              bgcolor: '#f5f5f5'
-            }
-          }}
-          autoHeight
-        />
-
-        <Box sx={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          p: 2,
-          borderTop: '1px solid #e0e0e0',
-          bgcolor: '#f8f9fa'
-        }}>
-          <TablePagination
-            component="div"
-            count={filteredMarques.length}
-            page={page}
-            onPageChange={handleChangePage}
-            rowsPerPage={rowsPerPage}
-            onRowsPerPageChange={handleChangeRowsPerPage}
-            rowsPerPageOptions={[5, 10, 25]}
-            labelRowsPerPage=""
-            labelDisplayedRows={({ from, to, count }) => `${from}-${to} sur ${count}`}
+      <Box sx={{ maxWidth: 600, mx: 'auto' }}>
+        <Paper sx={{ borderRadius: 2, overflow: 'hidden' }}>
+          <DataGrid
+            rows={filteredMarques}
+            columns={columns}
+            rowCount={filteredMarques.length}
+            loading={loading}
+            disableSelectionOnClick
+            disableColumnMenu={true}
+            disableColumnFilter={true}
+            disableColumnSelector={true}
+            disableDensitySelector={true}
+            hideFooter={true}
             sx={{
-              '& .MuiTablePagination-select': { borderRadius: 1 },
-              '& .MuiTablePagination-selectLabel': { display: 'none' },
-              '& .MuiTablePagination-displayedRows': { mb: 0 }
+              border: 'none',
+              '& .MuiDataGrid-columnHeaders': {
+                bgcolor: '#f8f9fa',
+                borderBottom: '2px solid #e0e0e0',
+                minHeight: '48px !important'
+              },
+              '& .MuiDataGrid-columnHeader': {
+                '&:focus': { outline: 'none' },
+                '&:focus-within': { outline: 'none' }
+              },
+              '& .MuiDataGrid-cell': {
+                borderBottom: '1px solid #f0f0f0',
+                '&:focus': { outline: 'none' }
+              },
+              '& .MuiDataGrid-row:hover': {
+                bgcolor: '#f5f5f5'
+              }
             }}
+            autoHeight
           />
-        </Box>
-      </Paper>
+
+          <Box sx={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            p: 2,
+            borderTop: '1px solid #e0e0e0',
+            bgcolor: '#f8f9fa'
+          }}>
+            <TablePagination
+              component="div"
+              count={filteredMarques.length}
+              page={page}
+              onPageChange={handleChangePage}
+              rowsPerPage={rowsPerPage}
+              onRowsPerPageChange={handleChangeRowsPerPage}
+              rowsPerPageOptions={[5, 10, 25]}
+              labelRowsPerPage=""
+              labelDisplayedRows={({ from, to, count }) => `${from}-${to} sur ${count}`}
+              sx={{
+                '& .MuiTablePagination-select': { borderRadius: 1 },
+                '& .MuiTablePagination-selectLabel': { display: 'none' },
+                '& .MuiTablePagination-displayedRows': { mb: 0 }
+              }}
+            />
+          </Box>
+        </Paper>
+      </Box>
 
       <FormModal
         open={modalOpen}
@@ -291,6 +315,26 @@ const MarquesPage = () => {
           initialData={selectedMarque}
         />
       </FormModal>
+
+      <ConfirmDialog
+        open={confirmDelete.open}
+        title="Confirmation de suppression"
+        message="Voulez-vous vraiment supprimer cette marque ? Cette action est irréversible."
+        confirmText="Oui"
+        cancelText="Non"
+        onConfirm={async () => {
+          try {
+            await marqueService.delete(confirmDelete.id);
+            showSnackbar('Marque supprimée avec succès');
+            loadMarques();
+          } catch (error) {
+            showSnackbar('Erreur lors de la suppression', 'error');
+          } finally {
+            setConfirmDelete({ open: false, id: null });
+          }
+        }}
+        onCancel={() => setConfirmDelete({ open: false, id: null })}
+      />
 
       <Snackbar
         open={snackbar.open}

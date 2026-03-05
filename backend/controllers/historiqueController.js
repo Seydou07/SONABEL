@@ -10,11 +10,11 @@ exports.getAll = async (req, res) => {
 
     // Construire les filtres
     const where = {};
-    
-    if (type && type !== 'tous') {
+
+    if (type && type !== 'tous' && type !== 'undefined') {
       where.type_mouvement = type;
     }
-    
+
     if (dateDebut || dateFin) {
       where.date_mouvement = {};
       if (dateDebut) {
@@ -31,10 +31,10 @@ exports.getAll = async (req, res) => {
       where,
       include: [
         { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] },
-        { model: Agent, as: 'ancienAgent', attributes: ['id', 'nom', 'prenom'] },
-        { model: Agent, as: 'nouvelAgent', attributes: ['id', 'nom', 'prenom'] },
-        { model: Projet, as: 'ancienProjet', attributes: ['id', 'nom'] },
-        { model: Projet, as: 'nouvelProjet', attributes: ['id', 'nom'] }
+        { model: Agent, as: 'ancienAgent', attributes: ['id', 'nom', 'prenom', 'matricule'] },
+        { model: Agent, as: 'nouvelAgent', attributes: ['id', 'nom', 'prenom', 'matricule'] },
+        { model: Projet, as: 'ancienProjet', attributes: ['id', 'nom', 'description'] },
+        { model: Projet, as: 'nouvelProjet', attributes: ['id', 'nom', 'description'] }
       ],
       order: [['date_mouvement', 'DESC']],
       limit: parseInt(limit),
@@ -100,7 +100,7 @@ exports.getByType = async (req, res) => {
 exports.export = async (req, res) => {
   try {
     const { format = 'csv' } = req.query;
-    
+
     const historiques = await Historique.findAll({
       include: [
         { model: Materiel, attributes: ['libelle', 'numero_serie'] },
@@ -117,7 +117,7 @@ exports.export = async (req, res) => {
       const csvRows = [];
       // En-têtes
       csvRows.push('Date,Type,Matériel,Ancien Agent,Nouvel Agent,Ancien Projet,Nouveau Projet,Commentaire');
-      
+
       // Données
       historiques.forEach(h => {
         csvRows.push([

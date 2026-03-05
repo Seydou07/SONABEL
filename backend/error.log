@@ -1,0 +1,64 @@
+﻿node : C:\Users\dsi\Des
+ktop\gestion-app\backen
+d\routes\userRoutes.js:
+3
+Au caractère Ligne:1 : 
+1
++ node server.js *>&1 
+| Out-File -FilePath 
+error.log -Encoding 
+utf8
++ ~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo     
+         : NotSpecifi  
+  ed: (C:\Users\dsi\   
+ De...userRoutes.js    
+:3:String) [], Rem    
+oteException
+    + FullyQualifiedEr 
+   rorId : NativeComm  
+  andError
+ 
+router.use(protect);
+^
+
+ReferenceError: router 
+is not defined
+    at 
+Object.<anonymous> (C:\
+Users\dsi\Desktop\gesti
+on-app\backend\routes\u
+serRoutes.js:3:1)
+    at Module._compile 
+(node:internal/modules/
+cjs/loader:1554:14)
+    at Object..js (node
+:internal/modules/cjs/l
+oader:1706:10)
+    at Module.load (nod
+e:internal/modules/cjs/
+loader:1289:32)
+    at Function._load (
+node:internal/modules/c
+js/loader:1108:12)
+    at TracingChannel.t
+raceSync (node:diagnost
+ics_channel:322:14)
+    at wrapModuleLoad (
+node:internal/modules/c
+js/loader:220:24)
+    at Module.require (
+node:internal/modules/c
+js/loader:1311:12)
+    at require (node:in
+ternal/modules/helpers:
+136:16)
+    at 
+Object.<anonymous> (C:\
+Users\dsi\Desktop\gesti
+on-app\backend\server.j
+s:17:20)
+
+
+Node.js v22.14.0
+

@@ -1,4 +1,3 @@
-// pages/affectations/index.jsx
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Box,
@@ -22,15 +21,19 @@ import {
   Edit as EditIcon,
   Delete as DeleteIcon,
   Visibility as ViewIcon,
-  Search as SearchIcon
+  Search as SearchIcon,
+  Download as DownloadIcon
 } from '@mui/icons-material';
+
+import ExcelJS from 'exceljs';
+import { saveAs } from 'file-saver';
 
 import FormModal from '../../components/Modals/FormModal';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import AffectationModal from './AffectationModal';
 import affectationService from '../../services/affectationService';
 
-const AffectationsPage = () => {
+const AffectationsPage = ({ userRole }) => {
   const [affectations, setAffectations] = useState([]);
   const [filteredAffectations, setFilteredAffectations] = useState([]);
   const [agents, setAgents] = useState([]);
@@ -50,48 +53,40 @@ const AffectationsPage = () => {
   const loadAllData = async () => {
     setLoading(true);
     try {
-      // Récupérer les affectations ET les données séparées pour les autocomplete
       const [affectationsData, agentsData, materielsData, projetsData] = await Promise.all([
         affectationService.getAll(),
         affectationService.getAgents(),
         affectationService.getMateriels(),
         affectationService.getProjets()
       ]);
-      
-      console.log('Affectations reçues:', affectationsData); // Debug
-      console.log('Structure première affectation:', JSON.stringify(affectationsData[0], null, 2)); // Debug structure détaillée
-      console.log('Agents reçus:', agentsData); // Debug
-      console.log('Matériels reçus:', materielsData); // Debug
-      console.log('Projets reçus:', projetsData); // Debug
-      
+
       setAffectations(affectationsData);
       setFilteredAffectations(affectationsData);
       setAgents(agentsData);
       setMateriels(materielsData);
       setProjets(projetsData);
-      
+
     } catch (error) {
       console.error('Erreur chargement données:', error);
       showSnackbar('Erreur lors du chargement', 'error');
-      
-      // Données de démonstration si le backend n'est pas disponible
+
       const demoAgents = [
         { id: 1, nom: 'Dupont', prenom: 'Jean', matricule: 'AG001' },
         { id: 2, nom: 'Martin', prenom: 'Marie', matricule: 'AG002' },
         { id: 3, nom: 'Bernard', prenom: 'Pierre', matricule: 'AG003' }
       ];
-      
+
       const demoMateriels = [
         { id: 1, libelle: 'Ordinateur Portable', numero_serie: 'LP001' },
         { id: 2, libelle: 'Imprimante HP', numero_serie: 'HP002' },
         { id: 3, libelle: 'Serveur Dell', numero_serie: 'SV003' }
       ];
-      
+
       const demoProjets = [
         { id: 1, nom: 'Projet Alpha' },
         { id: 2, nom: 'Projet Beta' }
       ];
-      
+
       const demoAffectations = [
         {
           id: 1,
@@ -116,7 +111,7 @@ const AffectationsPage = () => {
           Projet: { id: 2, nom: 'Projet Beta' }
         }
       ];
-      
+
       setAffectations(demoAffectations);
       setFilteredAffectations(demoAffectations);
       setAgents(demoAgents);
@@ -168,18 +163,22 @@ const AffectationsPage = () => {
 
   const handleSubmit = async (formData) => {
     try {
-      console.log('Soumission des données:', formData); // Debug
+      const cleanedFormData = {
+        ...formData,
+        projet_id: formData.projet_id || null
+      };
+
       if (modalMode === 'add') {
-        await affectationService.create(formData);
+        await affectationService.create(cleanedFormData);
         showSnackbar('Affectation créée avec succès');
       } else if (modalMode === 'edit') {
-        await affectationService.update(selectedAffectation.id, formData);
+        await affectationService.update(selectedAffectation.id, cleanedFormData);
         showSnackbar('Affectation modifiée avec succès');
       }
       handleCloseModal();
       loadAllData();
     } catch (error) {
-      console.error('Erreur lors de la soumission:', error); // Debug
+      console.error('Erreur lors de la soumission:', error);
       const errorMessage = error.response?.data?.message || error.message || 'Une erreur est survenue';
       showSnackbar(errorMessage, 'error');
     }
@@ -187,6 +186,62 @@ const AffectationsPage = () => {
 
   const handleDelete = (id) => {
     setConfirmDelete({ open: true, id });
+  };
+
+  const handleExport = async () => {
+    try {
+      setLoading(true);
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet('Affectations');
+
+      worksheet.columns = [
+        { header: 'MATÉRIEL', key: 'materiel', width: 25 },
+        { header: 'N° SÉRIE', key: 'serie', width: 20 },
+        { header: 'AGENT', key: 'agent', width: 25 },
+        { header: 'MATRICULE', key: 'matricule', width: 15 },
+        { header: 'SERVICE', key: 'service', width: 20 },
+        { header: 'PROJET', key: 'projet', width: 20 },
+        { header: 'DATE', key: 'date', width: 15 },
+        { header: 'STATUT', key: 'statut', width: 15 }
+      ];
+
+      const headerRow = worksheet.getRow(1);
+      headerRow.height = 30;
+      headerRow.eachCell((cell) => {
+        cell.font = { bold: true, color: { argb: 'FFFFFF' }, size: 11 };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '006400' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      });
+
+      filteredAffectations.forEach((aff, index) => {
+        const row = worksheet.addRow({
+          materiel: aff.Materiel?.libelle || '—',
+          serie: aff.Materiel?.numero_serie || '—',
+          agent: aff.Agent ? `${aff.Agent.nom} ${aff.Agent.prenom}` : '—',
+          matricule: aff.Agent?.matricule || '—',
+          service: aff.Agent?.service || '—',
+          projet: aff.Projet?.nom || aff.Agent?.projet?.nom || '—',
+          date: aff.date_affectation ? new Date(aff.date_affectation).toLocaleDateString('fr-FR') : '—',
+          statut: getStatutLabel(aff.statut)
+        });
+        row.height = 25;
+        row.alignment = { vertical: 'middle' };
+        if (index % 2 === 0) {
+          row.eachCell((cell) => {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F2F2F2' } };
+          });
+        }
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      saveAs(new Blob([buffer]), `Affectations_${new Date().toISOString().split('T')[0]}.xlsx`);
+      showSnackbar('Export Excel réussi');
+    } catch (error) {
+      console.error('Export Error:', error);
+      showSnackbar('Erreur lors de l\'export', 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleChangePage = (event, newPage) => {
@@ -220,16 +275,15 @@ const AffectationsPage = () => {
     {
       field: 'Materiel',
       headerName: 'Matériel',
-      flex: 1.5,
+      flex: 1,
+      minWidth: 160,
       sortable: false,
       disableColumnMenu: true,
       valueGetter: (value, row) => {
         if (!row) return '—';
-        // Utiliser les données incluses du backend
         if (row.Materiel) {
           return `${row.Materiel.libelle} (${row.Materiel.numero_serie})`;
         }
-        // Fallback comme pour les agents
         const materiel = materiels.find(m => m.id === row.materiel_id);
         return materiel ? `${materiel.libelle} (${materiel.numero_serie})` : '—';
       }
@@ -237,44 +291,65 @@ const AffectationsPage = () => {
     {
       field: 'Agent',
       headerName: 'Agent',
-      flex: 1.2,
+      flex: 1,
+      minWidth: 140,
       sortable: false,
       disableColumnMenu: true,
       valueGetter: (value, row) => {
-        if (!row) return '—';
-        // Utiliser les données incluses du backend
-        if (row.Agent) {
-          return `${row.Agent.nom} ${row.Agent.prenom}`;
-        }
-        // Fallback pour les données de démonstration
-        const agent = agents.find(a => a.id === row.agent_id);
-        return agent ? `${agent.nom} ${agent.prenom}` : '—';
+        if (!row || !row.Agent) return '—';
+        return `${row.Agent.nom} ${row.Agent.prenom}`;
       }
+    },
+    {
+      field: 'service',
+      headerName: 'Service',
+      width: 120,
+      renderCell: (params) => {
+        const service = params.row?.Agent?.service || '—';
+        return (
+          <Chip
+            label={service}
+            size="small"
+            sx={{
+              bgcolor: '#f1f5f9',
+              color: '#475569',
+              fontWeight: 500,
+              fontSize: '0.75rem'
+            }}
+          />
+        );
+      }
+    },
+    {
+      field: 'service',
+      headerName: 'Service',
+      width: 150,
+      renderCell: (params) => params.row.Agent?.service || '—'
     },
     {
       field: 'Projet',
       headerName: 'Projet',
       flex: 1,
+      minWidth: 120,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => {
         const row = params.row;
         if (!row) return '—';
-        
-        // 1. Essayer les données incluses (Projet ou projet)
-        const projetData = row.Projet || row.projet;
-        if (projetData && projetData.nom) {
-          return projetData.nom;
-        }
-        
-        // 2. Fallback avec recherche dans la liste des projets chargée séparément
-        // On vérifie projet_id ET id_projet au cas où
-        const pId = row.projet_id || row.id_projet;
-        if (pId && projets && projets.length > 0) {
+
+        // 1. Essayer Projet direct (si inclus dans l'affectation)
+        if (row.Projet?.nom) return row.Projet.nom;
+
+        // 2. Essayer Projet de l'Agent (le plus probable ici)
+        if (row.Agent?.projet?.nom) return row.Agent.projet.nom;
+
+        // 3. Fallback sur les données locales si chargées
+        const pId = row.projet_id || row.id_projet || row.Agent?.projet_id;
+        if (pId && projets?.length > 0) {
           const p = projets.find(item => item.id === pId);
           if (p) return p.nom;
         }
-        
+
         return '—';
       }
     },
@@ -282,6 +357,7 @@ const AffectationsPage = () => {
       field: 'date_affectation',
       headerName: 'Date',
       flex: 1,
+      minWidth: 100,
       sortable: false,
       disableColumnMenu: true,
       valueGetter: (value, row) => {
@@ -292,7 +368,8 @@ const AffectationsPage = () => {
     {
       field: 'statut',
       headerName: 'Statut',
-      flex: 0.8,
+      flex: 1,
+      minWidth: 90,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => {
@@ -316,6 +393,7 @@ const AffectationsPage = () => {
       field: 'actions',
       headerName: 'Actions',
       flex: 1,
+      minWidth: 130,
       sortable: false,
       disableColumnMenu: true,
       renderCell: (params) => (
@@ -326,28 +404,28 @@ const AffectationsPage = () => {
             </IconButton>
           </Tooltip>
 
-          <Tooltip title="Modifier">
-            <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-              <EditIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {userRole !== 'user' && (
+            <Tooltip title="Modifier">
+              <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
 
-          <Tooltip title="Supprimer">
-            <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {userRole !== 'user' && (
+            <Tooltip title="Supprimer">
+              <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Stack>
       )
     }
   ], [materiels, agents, projets]);
 
   return (
-    <Box>
-      <Typography variant="h4" sx={{ fontWeight: 600, color: '#1e293b', mb: 3 }}>
-        Gestion des Affectations
-      </Typography>
-
+    <Box sx={{ p: 3 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <TextField
           variant="outlined"
@@ -365,14 +443,24 @@ const AffectationsPage = () => {
           size="small"
         />
 
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => handleOpenModal('add')}
-          sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005000' } }}
-        >
-          Nouvelle affectation
-        </Button>
+        <Stack direction="row" spacing={1}>
+          <Button
+            variant="outlined"
+            startIcon={<DownloadIcon />}
+            onClick={handleExport}
+            sx={{ color: '#006400', borderColor: '#006400' }}
+          >
+            Export Excel
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => handleOpenModal('add')}
+            sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005000' } }}
+          >
+            Nouvelle affectation
+          </Button>
+        </Stack>
       </Box>
 
       <Paper sx={{ width: '100%', borderRadius: 2, overflow: 'hidden' }}>
@@ -387,6 +475,9 @@ const AffectationsPage = () => {
           disableColumnSelector={true}
           disableDensitySelector={true}
           hideFooter={true}
+          disableRowSelectionOnClick={true}
+          checkboxSelection={false}
+          hideFooterSelectedRowCount={true}
           sx={{
             border: 'none',
             '& .MuiDataGrid-columnHeaders': {
@@ -404,6 +495,9 @@ const AffectationsPage = () => {
             },
             '& .MuiDataGrid-row:hover': {
               bgcolor: '#f5f5f5'
+            },
+            '& .MuiDataGrid-virtualScroller': {
+              overflowX: 'hidden'
             }
           }}
           autoHeight
@@ -446,7 +540,7 @@ const AffectationsPage = () => {
         }
         onSubmit={modalMode !== 'view' ? handleSubmit : null}
         submitText={modalMode === 'add' ? 'Créer' : modalMode === 'edit' ? 'Modifier' : ''}
-        maxWidth="sm"
+        maxWidth="md"
       >
         <AffectationModal
           mode={modalMode}

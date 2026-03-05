@@ -10,8 +10,7 @@ const Fonction = sequelize.define('Fonction', {
   },
   nom: {
     type: DataTypes.STRING(100),
-    allowNull: false,
-    unique: true
+    allowNull: false
   },
   description: {
     type: DataTypes.TEXT

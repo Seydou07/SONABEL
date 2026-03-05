@@ -29,10 +29,17 @@ const Agent = sequelize.define('Agent', {
   email: {
     type: DataTypes.STRING(100)
   },
-  // Clé étrangère vers la table fonction
   fonction_id: {
     type: DataTypes.INTEGER,
     allowNull: true,
+  },
+  projet_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true, // Projet principal (optionnel)
+  },
+  service: {
+    type: DataTypes.STRING(100),
+    allowNull: true
   }
 }, {
   tableName: 'agents',

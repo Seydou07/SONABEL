@@ -35,9 +35,6 @@ export default function ListeMagasins() {
 
   return (
     <div>
-      <Typography variant="h4" gutterBottom>
-        📦 Liste des Magasins
-      </Typography>
       {magasins.length === 0 ? (
         <Typography>Aucun magasin enregistré.</Typography>
       ) : (

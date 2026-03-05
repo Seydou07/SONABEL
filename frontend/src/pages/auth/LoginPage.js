@@ -1,6 +1,5 @@
-// src/pages/auth/LoginPage.js
-
-import React, { useState } from 'react';
+/* 
+import React, { useState } from 'react'; 
 import { 
   Container, 
   Box, 
@@ -9,7 +8,7 @@ import {
   Button, 
   Paper,
   InputAdornment,
-  Alert // On importe le composant Alert
+  Alert
 } from '@mui/material';
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import LockIcon from '@mui/icons-material/Lock';
@@ -19,13 +18,12 @@ import sonabelLogo from '../../assets/sonabel.png';
 export default function LoginPage({ onLoginSuccess }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState(''); // Pour gérer le message d'erreur
+  const [error, setError] = useState('');
 
   const handleLogin = (e) => {
     e.preventDefault();
-    setError(''); // On réinitialise l'erreur à chaque tentative
-
-    // --- LOGIQUE DE CONNEXION FICTIVE ---
+    setError('');
+    
     if (username === 'admin' && password === 'admin') {
       console.log("Connexion réussie !");
       onLoginSuccess();
@@ -115,3 +113,4 @@ export default function LoginPage({ onLoginSuccess }) {
     </Container>
   );
 }
+*/

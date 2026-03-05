@@ -36,6 +36,12 @@ const agentService = {
   getFonctions: async () => {
     const response = await api.get('/config/fonctions');
     return response.data;
+  },
+
+  // Récupérer les projets
+  getProjets: async () => {
+    const response = await api.get('/projets');
+    return response.data;
   }
 };
 

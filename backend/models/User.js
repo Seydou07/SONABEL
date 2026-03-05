@@ -33,6 +33,10 @@ const User = sequelize.define('User', {
   actif: {
     type: DataTypes.BOOLEAN,
     defaultValue: true
+  },
+  service: {
+    type: DataTypes.STRING(100),
+    allowNull: true
   }
 }, {
   tableName: 'users',

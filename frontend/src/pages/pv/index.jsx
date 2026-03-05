@@ -1,5 +1,5 @@
 // pages/pv/index.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Button,
@@ -16,14 +16,17 @@ import {
   Chip
 } from '@mui/material';
 import { DataGrid } from '@mui/x-data-grid';
-import { frFR } from '@mui/x-data-grid/locales';
 import {
   Add as AddIcon,
   Edit as EditIcon,
   Delete as DeleteIcon,
   Visibility as ViewIcon,
   Search as SearchIcon,
-  Download as DownloadIcon
+  Download as DownloadIcon,
+  PictureAsPdf as PdfIcon,
+  InsertDriveFile as FileIcon,
+  CheckCircle as CheckIcon,
+  Cancel as NoFileIcon
 } from '@mui/icons-material';
 
 import FormModal from '../../components/Modals/FormModal';
@@ -31,11 +34,10 @@ import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import PvModal from './PvModal';
 import pvService from '../../services/pvService';
 
-const PvPage = () => {
+const PvPage = ({ userRole }) => {
   const [pvs, setPvs] = useState([]);
   const [filteredPvs, setFilteredPvs] = useState([]);
-  const [agents, setAgents] = useState([]);
-  const [marches, setMarches] = useState([]);
+  const [projets, setProjets] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedPv, setSelectedPv] = useState(null);
@@ -43,23 +45,21 @@ const PvPage = () => {
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [searchTerm, setSearchTerm] = useState('');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
-
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+
+  const pvModalRef = useRef(null);
 
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const [pvsData, agentsData, marchesData] = await Promise.all([
+      const [pvsData, projetsData] = await Promise.all([
         pvService.getAll(),
-        pvService.getAgents(),
         pvService.getMarches()
       ]);
-
       setPvs(pvsData);
       setFilteredPvs(pvsData);
-      setAgents(agentsData);
-      setMarches(marchesData);
+      setProjets(projetsData);
     } catch (error) {
       showSnackbar('Erreur lors du chargement', 'error');
     } finally {
@@ -75,10 +75,12 @@ const PvPage = () => {
     if (searchTerm.trim() === '') {
       setFilteredPvs(pvs);
     } else {
+      const term = searchTerm.toLowerCase();
       const filtered = pvs.filter(pv =>
-        pv.numero_marche?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        pv.objet?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        pv.lieu?.toLowerCase().includes(searchTerm.toLowerCase())
+        pv.numero_marche?.toLowerCase().includes(term) ||
+        pv.objet?.toLowerCase().includes(term) ||
+        pv.lieu?.toLowerCase().includes(term) ||
+        pv.Projet?.nom?.toLowerCase().includes(term)
       );
       setFilteredPvs(filtered);
       setPage(0);
@@ -100,19 +102,30 @@ const PvPage = () => {
     setSelectedPv(null);
   };
 
-  const handleSubmit = async (formData) => {
+  // Submit via ref — récupère les données du PvModal directement
+  const handleSubmit = async () => {
+    if (!pvModalRef.current) return;
+
+    // Valider
+    const isValid = pvModalRef.current.validate();
+    if (!isValid) return;
+
+    // Récupérer les données
+    const data = pvModalRef.current.getData();
+
     try {
       if (modalMode === 'add') {
-        await pvService.create(formData);
-        showSnackbar('PV ajouté avec succès');
+        await pvService.create(data);
+        showSnackbar('PV créé avec succès');
       } else if (modalMode === 'edit') {
-        await pvService.update(selectedPv.id, formData);
+        await pvService.update(selectedPv.id, data);
         showSnackbar('PV modifié avec succès');
       }
       handleCloseModal();
       loadAllData();
     } catch (error) {
-      showSnackbar('Une erreur est survenue', 'error');
+      console.error('Erreur PV:', error);
+      showSnackbar(error.response?.data?.message || 'Une erreur est survenue', 'error');
     }
   };
 
@@ -132,13 +145,13 @@ const PvPage = () => {
     }
   };
 
-  const handleDownload = async (id) => {
+  const handleDownload = async (pv) => {
     try {
-      const blob = await pvService.downloadFile(id);
+      const blob = await pvService.downloadFile(pv.id);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `pv-${id}.pdf`;
+      a.download = pv.fichier_original || `pv-${pv.id}.pdf`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
@@ -148,20 +161,11 @@ const PvPage = () => {
     }
   };
 
-  const handleChangePage = (event, newPage) => {
-    setPage(newPage);
-  };
-
-  const handleChangeRowsPerPage = (event) => {
-    setRowsPerPage(parseInt(event.target.value, 10));
-    setPage(0);
-  };
-
   const columns = [
     {
       field: 'numero_marche',
       headerName: 'N° Marché',
-      flex: 1,
+      flex: 0.8,
       sortable: false,
       disableColumnMenu: true
     },
@@ -173,23 +177,50 @@ const PvPage = () => {
       disableColumnMenu: true
     },
     {
-      field: 'date_reception',
-      headerName: 'Date réception',
+      field: 'projet',
+      headerName: 'Projet',
       flex: 1,
       sortable: false,
       disableColumnMenu: true,
+      renderCell: (params) => params.row?.Projet?.nom || '—'
+    },
+    {
+      field: 'date_reception',
+      headerName: 'Date réception',
+      flex: 0.8,
+      sortable: false,
+      disableColumnMenu: true,
       renderCell: (params) => {
-        if (!params.row || !params.row.date_reception) return '—';
+        if (!params.row?.date_reception) return '—';
         return new Date(params.row.date_reception).toLocaleDateString('fr-FR');
       }
     },
     {
-      field: 'lieu',
-      headerName: 'Lieu',
-      flex: 1,
+      field: 'fichier',
+      headerName: 'Document',
+      flex: 0.7,
       sortable: false,
       disableColumnMenu: true,
-      renderCell: (params) => params.row?.lieu || '—'
+      renderCell: (params) => (
+        params.row?.fichier ? (
+          <Chip
+            icon={<PdfIcon />}
+            label="PDF"
+            size="small"
+            color="success"
+            variant="outlined"
+            sx={{ fontWeight: 500 }}
+          />
+        ) : (
+          <Chip
+            label="Aucun"
+            size="small"
+            color="default"
+            variant="outlined"
+            sx={{ fontWeight: 500 }}
+          />
+        )
+      )
     },
     {
       field: 'actions',
@@ -207,35 +238,34 @@ const PvPage = () => {
 
           {params.row.fichier && (
             <Tooltip title="Télécharger">
-              <IconButton color="success" size="small" onClick={() => handleDownload(params.row.id)}>
+              <IconButton color="success" size="small" onClick={() => handleDownload(params.row)}>
                 <DownloadIcon fontSize="small" />
               </IconButton>
             </Tooltip>
           )}
 
-          <Tooltip title="Modifier">
-            <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-              <EditIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {userRole !== 'user' && (
+            <Tooltip title="Modifier">
+              <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
 
-          <Tooltip title="Supprimer">
-            <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {userRole !== 'user' && (
+            <Tooltip title="Supprimer">
+              <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Stack>
       )
     }
   ];
 
-
   return (
-    <Box>
-      <Typography variant="h4" sx={{ fontWeight: 600, color: '#1e293b', mb: 3 }}>
-        PV de Réception
-      </Typography>
-
+    <Box sx={{ p: 3 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <TextField
           variant="outlined"
@@ -309,9 +339,9 @@ const PvPage = () => {
             component="div"
             count={filteredPvs.length}
             page={page}
-            onPageChange={handleChangePage}
+            onPageChange={(e, newPage) => setPage(newPage)}
             rowsPerPage={rowsPerPage}
-            onRowsPerPageChange={handleChangeRowsPerPage}
+            onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
             rowsPerPageOptions={[5, 10, 25]}
             labelRowsPerPage=""
             labelDisplayedRows={({ from, to, count }) => `${from}-${to} sur ${count}`}
@@ -333,21 +363,21 @@ const PvPage = () => {
               'Détails du PV'
         }
         onSubmit={modalMode !== 'view' ? handleSubmit : null}
-        submitText={modalMode === 'add' ? 'Créer' : modalMode === 'edit' ? 'Modifier' : ''}
+        submitText={modalMode === 'add' ? 'Enregistrer' : modalMode === 'edit' ? 'Modifier' : ''}
         maxWidth="md"
       >
         <PvModal
+          ref={pvModalRef}
           mode={modalMode}
           initialData={selectedPv}
-          agents={agents}
-          marches={marches}
+          projets={projets}
         />
       </FormModal>
 
       <ConfirmDialog
         open={confirmDelete.open}
         title="Confirmation de suppression"
-        message="Voulez-vous vraiment supprimer ce PV ?"
+        message="Voulez-vous vraiment supprimer ce PV ? Le fichier associé sera également supprimé."
         confirmText="Oui"
         cancelText="Non"
         onConfirm={handleConfirmDelete}

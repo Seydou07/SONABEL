@@ -1,25 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const materielController = require('../controllers/materielController');
-const { protect, admin } = require('../middleware/authMiddleware');
+const { protect, admin, authorize, filterByService } = require('../middleware/authMiddleware');
 
-const isProd = process.env.NODE_ENV === 'production';
+router.use(protect);
 
-if (isProd) {
-  router.use(protect);
-}
+router.get('/', filterByService, materielController.getAllMateriels);
+router.get('/:id', filterByService, materielController.getMaterielById);
 
-router.get('/', materielController.getAllMateriels);
-router.get('/:id', materielController.getMaterielById);
-
-if (isProd) {
-  router.post('/', admin, materielController.createMateriel);
-  router.put('/:id', admin, materielController.updateMateriel);
-  router.delete('/:id', admin, materielController.deleteMateriel);
-} else {
-  router.post('/', materielController.createMateriel);
-  router.put('/:id', materielController.updateMateriel);
-  router.delete('/:id', materielController.deleteMateriel);
-}
+router.post('/', authorize('admin', 'manager', 'user'), materielController.createMateriel);
+router.put('/:id', authorize('admin', 'manager'), materielController.updateMateriel);
+router.delete('/:id', authorize('admin', 'manager'), materielController.deleteMateriel);
 
 module.exports = router;

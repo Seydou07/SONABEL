@@ -10,8 +10,7 @@ const TypeMateriel = sequelize.define('TypeMateriel', {
   },
   nom: {
     type: DataTypes.STRING(100),
-    allowNull: false,
-    unique: true
+    allowNull: false
   }
 }, {
   tableName: 'types_materiel',

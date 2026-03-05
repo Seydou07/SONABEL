@@ -18,18 +18,13 @@ const Affectation = sequelize.define('Affectation', {
   },
   agent_id: {
     type: DataTypes.INTEGER,
+    allowNull: false,
     references: {
       model: 'agents',
       key: 'id'
     }
   },
-  projet_id: {
-    type: DataTypes.INTEGER,
-    references: {
-      model: 'projets',
-      key: 'id'
-    }
-  },
+  // projet_id supprimé - le projet vient de l'agent maintenant
   date_affectation: {
     type: DataTypes.DATEONLY,
     allowNull: false,
@@ -44,6 +39,10 @@ const Affectation = sequelize.define('Affectation', {
   },
   commentaire: {
     type: DataTypes.TEXT
+  },
+  pv_reception: {
+    type: DataTypes.STRING,
+    allowNull: true
   },
   created_by: {
     type: DataTypes.STRING(50)

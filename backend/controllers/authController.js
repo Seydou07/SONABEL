@@ -27,12 +27,13 @@ exports.register = async (req, res) => {
       email,
       nom,
       prenom,
-      role: role || 'user'
+      role: role || 'user',
+      service: req.body.service || null
     });
 
     // Générer le token
     const token = jwt.sign(
-      { id: user.id, username: user.username, role: user.role },
+      { id: user.id, username: user.username, role: user.role, service: user.service },
       JWT_SECRET,
       { expiresIn: '24h' }
     );
@@ -46,7 +47,8 @@ exports.register = async (req, res) => {
         email: user.email,
         nom: user.nom,
         prenom: user.prenom,
-        role: user.role
+        role: user.role,
+        service: user.service
       }
     });
   } catch (error) {
@@ -74,7 +76,7 @@ exports.login = async (req, res) => {
 
     // Générer le token
     const token = jwt.sign(
-      { id: user.id, username: user.username, role: user.role },
+      { id: user.id, username: user.username, role: user.role, service: user.service },
       JWT_SECRET,
       { expiresIn: '24h' }
     );
@@ -88,7 +90,8 @@ exports.login = async (req, res) => {
         email: user.email,
         nom: user.nom,
         prenom: user.prenom,
-        role: user.role
+        role: user.role,
+        service: user.service
       }
     });
   } catch (error) {

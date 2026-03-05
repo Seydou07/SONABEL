@@ -10,7 +10,7 @@ const Historique = sequelize.define('Historique', {
   },
   materiel_id: {
     type: DataTypes.INTEGER,
-    allowNull: false
+    allowNull: true
   },
   date_mouvement: {
     type: DataTypes.DATE,
@@ -34,6 +34,18 @@ const Historique = sequelize.define('Historique', {
   },
   commentaire: {
     type: DataTypes.TEXT
+  },
+  details: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+    get() {
+      const raw = this.getDataValue('details');
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch (e) { return raw; }
+    },
+    set(value) {
+      this.setDataValue('details', value ? JSON.stringify(value) : null);
+    }
   },
   created_by: {
     type: DataTypes.STRING(50)
