@@ -59,6 +59,10 @@ Affectation.belongsTo(Agent, { foreignKey: 'agent_id' });
 Affectation.hasMany(PvReceptionAffectation, { foreignKey: 'affectation_id', as: 'pvReception' });
 PvReceptionAffectation.belongsTo(Affectation, { foreignKey: 'affectation_id' });
 
+// Association Affectation-Projet
+Projet.hasMany(Affectation, { foreignKey: 'projet_id' });
+Affectation.belongsTo(Projet, { foreignKey: 'projet_id', as: 'projet' });
+
 module.exports = {
   sequelize,
   User,

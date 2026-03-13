@@ -24,6 +24,15 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Debug middleware pour voir TOUTES les requêtes
+app.use((req, res, next) => {
+  if (req.method !== 'GET') {
+    console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+    console.log('Body:', JSON.stringify(req.body, null, 2));
+  }
+  next();
+});
+
 // Dossier static pour les uploads
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 

@@ -34,7 +34,7 @@ exports.protect = async (req, res, next) => {
     next();
   } catch (error) {
     console.error('Erreur auth:', error);
-    res.status(401).json({ message: 'Token invalide ou expiré' });
+    return res.status(401).json({ message: 'Token invalide ou expiré' });
   }
 };
 

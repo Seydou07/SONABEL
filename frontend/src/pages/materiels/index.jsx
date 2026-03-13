@@ -65,6 +65,11 @@ const MaterielsPage = ({ userRole }) => {
         materielService.getProjets()
       ]);
 
+      console.log('--- DATA LOADED ---');
+      console.log('Materiels:', materielsData.length);
+      console.log('Types:', typesData.map(t => t.nom));
+      console.log('-------------------');
+
       setMateriels(materielsData);
       setFilteredMateriels(materielsData);
       setTypes(typesData);
@@ -227,7 +232,7 @@ const MaterielsPage = ({ userRole }) => {
         const includedType = params?.row?.TypeMateriel?.nom;
         if (includedType) return includedType;
         // Fallback via liste des types
-        const type = types.find(t => t.id === params.row.type_id);
+        const type = types.find(t => String(t.id) === String(params.row.type_id));
         return type?.nom || '—';
       }
     },
@@ -241,7 +246,7 @@ const MaterielsPage = ({ userRole }) => {
       renderCell: (params) => {
         // Priorité aux données incluses du backend
         const includedEtat = params?.row?.EtatMateriel;
-        const etat = includedEtat || etats.find(e => e.id === params.row.etat_id);
+        const etat = includedEtat || etats.find(e => String(e.id) === String(params.row.etat_id));
         const color = etat?.couleur || '#999';
         return (
           <Chip
@@ -270,7 +275,7 @@ const MaterielsPage = ({ userRole }) => {
         const includedLoc = params?.row?.Localisation?.nom;
         if (includedLoc) return includedLoc;
         // Fallback via liste des localisations
-        const loc = localisations.find(l => l.id === params.row.localisation_id);
+        const loc = localisations.find(l => String(l.id) === String(params.row.localisation_id));
         return loc?.nom || '—';
       }
     },
@@ -286,7 +291,7 @@ const MaterielsPage = ({ userRole }) => {
         const includedMarque = params?.row?.Marque?.nom;
         if (includedMarque) return includedMarque;
         // Fallback via liste des marques
-        const marque = marques.find(m => m.id === params.row.marque_id);
+        const marque = marques.find(m => String(m.id) === String(params.row.marque_id));
         return marque?.nom || '—';
       }
     },
@@ -301,13 +306,10 @@ const MaterielsPage = ({ userRole }) => {
     {
       field: 'statut_affectation',
       headerName: 'Statut',
-      flex: 0.8,
-      minWidth: 110,
-      sortable: false,
-      disableColumnMenu: true,
+      width: 100,
       renderCell: (params) => {
-        const isAffecte = params.row.Affectations && params.row.Affectations.length > 0;
-        const color = isAffecte ? '#ef4444' : '#10b981'; // Rouge si affecté, Vert si dispo
+        const isAffecte = params.row.Affectations?.length > 0 || params.row.affectations?.length > 0;
+        const color = isAffecte ? '#ef4444' : '#10b981';
         return (
           <Chip
             label={isAffecte ? 'Affecté' : 'Disponible'}
@@ -316,8 +318,8 @@ const MaterielsPage = ({ userRole }) => {
               bgcolor: `${color}20`,
               color: color,
               fontWeight: 600,
-              fontSize: '0.75rem',
-              height: 24
+              fontSize: '0.7rem',
+              height: 22
             }}
           />
         );
@@ -371,8 +373,8 @@ const MaterielsPage = ({ userRole }) => {
                 <SearchIcon sx={{ color: '#2196f3' }} />
               </InputAdornment>
             ),
-            sx: { 
-              borderRadius: 2, 
+            sx: {
+              borderRadius: 2,
               width: 300,
               '& .MuiOutlinedInput-root': {
                 '& fieldset': {
@@ -406,8 +408,8 @@ const MaterielsPage = ({ userRole }) => {
             variant="contained"
             startIcon={<AddIcon />}
             onClick={() => handleOpenModal('add')}
-            sx={{ 
-              bgcolor: '#006400', 
+            sx={{
+              bgcolor: '#006400',
               '&:hover': { bgcolor: '#005000' },
               boxShadow: '0 2px 4px rgba(0,100,0,0.2)',
               fontWeight: 600,
@@ -423,7 +425,6 @@ const MaterielsPage = ({ userRole }) => {
         <DataGrid
           rows={filteredMateriels.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
           columns={columns}
-          rowCount={filteredMateriels.length}
           getRowId={(row) => row.id}
           loading={loading}
           disableSelectionOnClick

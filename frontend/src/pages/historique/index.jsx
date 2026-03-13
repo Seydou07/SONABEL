@@ -433,7 +433,7 @@ const HistoriquePage = () => {
       {/* Filtres */}
       <Paper sx={{ p: 2, mb: 3, borderRadius: 2 }}>
         <Grid container spacing={2} alignItems="center">
-          <Grid item xs={12} md={3}>
+          <Grid size={{ xs: 12, md: 3 }}>
             <TextField
               fullWidth
               variant="outlined"
@@ -446,7 +446,7 @@ const HistoriquePage = () => {
                     <SearchIcon sx={{ color: '#2196f3' }} />
                   </InputAdornment>
                 ),
-                sx: { 
+                sx: {
                   borderRadius: 2,
                   '& .MuiOutlinedInput-root': {
                     '& fieldset': {
@@ -468,7 +468,7 @@ const HistoriquePage = () => {
             />
           </Grid>
 
-          <Grid item xs={12} md={2}>
+          <Grid size={{ xs: 12, md: 2 }}>
             <FormControl fullWidth size="small">
               <InputLabel>Type</InputLabel>
               <Select
@@ -499,7 +499,7 @@ const HistoriquePage = () => {
             </FormControl>
           </Grid>
 
-          <Grid item xs={12} md={2}>
+          <Grid size={{ xs: 12, md: 2 }}>
             <TextField
               fullWidth
               label="Date début"
@@ -511,7 +511,7 @@ const HistoriquePage = () => {
             />
           </Grid>
 
-          <Grid item xs={12} md={2}>
+          <Grid size={{ xs: 12, md: 2 }}>
             <TextField
               fullWidth
               label="Date fin"
@@ -523,7 +523,7 @@ const HistoriquePage = () => {
             />
           </Grid>
 
-          <Grid item xs={12} md={3}>
+          <Grid size={{ xs: 12, md: 3 }}>
             <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
               <Tooltip title="Actualiser">
                 <Button
@@ -687,16 +687,13 @@ const HistoriquePage = () => {
             <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
                 <ComputerIcon sx={{ color: '#006400', mr: 1 }} />
-                <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-                  Matériel concerné
-                </Typography>
               </Box>
               <Grid container spacing={2}>
-                <Grid item xs={6}>
+                <Grid size={{ xs: 6 }}>
                   <Typography variant="caption" color="text.secondary">Libellé</Typography>
                   <Typography variant="body2" sx={{ fontWeight: 500 }}>{selectedEvent.Materiel?.libelle || '—'}</Typography>
                 </Grid>
-                <Grid item xs={6}>
+                <Grid size={{ xs: 6 }}>
                   <Typography variant="caption" color="text.secondary">N° de série</Typography>
                   <Typography variant="body2" sx={{ fontWeight: 500 }}>{selectedEvent.Materiel?.numero_serie || '—'}</Typography>
                 </Grid>
@@ -713,7 +710,7 @@ const HistoriquePage = () => {
                 </Box>
                 <Grid container spacing={2}>
                   {selectedEvent.ancienAgent && (
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <Typography variant="caption" color="text.secondary">Ancien Agent</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 500 }}>
                         {selectedEvent.ancienAgent.nom} {selectedEvent.ancienAgent.prenom}
@@ -724,7 +721,7 @@ const HistoriquePage = () => {
                     </Grid>
                   )}
                   {selectedEvent.nouvelAgent && (
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <Typography variant="caption" color="text.secondary">Nouvel Agent</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 500 }}>
                         {selectedEvent.nouvelAgent.nom} {selectedEvent.nouvelAgent.prenom}
@@ -748,13 +745,13 @@ const HistoriquePage = () => {
                 </Box>
                 <Grid container spacing={2}>
                   {selectedEvent.ancienProjet && (
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <Typography variant="caption" color="text.secondary">Ancien Projet</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 500 }}>{selectedEvent.ancienProjet.nom}</Typography>
                     </Grid>
                   )}
                   {selectedEvent.nouvelProjet && (
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <Typography variant="caption" color="text.secondary">Nouveau Projet</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 500 }}>{selectedEvent.nouvelProjet.nom}</Typography>
                     </Grid>

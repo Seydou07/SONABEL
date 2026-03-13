@@ -165,7 +165,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
           <Divider sx={{ mb: 3 }} />
 
           <Grid container spacing={3}>
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <Typography variant="h5" sx={{ fontWeight: 700, color: '#1e293b' }}>
                 {formData.nom} {formData.prenom}
               </Typography>
@@ -174,7 +174,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
               </Typography>
             </Grid>
 
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Typography variant="body2" color="text.secondary" gutterBottom>
                 Date de naissance
               </Typography>
@@ -183,7 +183,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
               </Typography>
             </Grid>
 
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Typography variant="body2" color="text.secondary" gutterBottom>
                 Fonction
               </Typography>
@@ -205,7 +205,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
           <Divider sx={{ mb: 3 }} />
 
           <Grid container spacing={3}>
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Typography variant="body2" color="text.secondary" gutterBottom>
                 Téléphone
               </Typography>
@@ -213,7 +213,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
                 {formData.telephone || '—'}
               </Typography>
             </Grid>
-            <Grid item xs={12} sm={4}>
+            <Grid size={{ xs: 12, sm: 4 }}>
               <Typography variant="body2" color="text.secondary" gutterBottom>
                 Email
               </Typography>
@@ -221,7 +221,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
                 {formData.email || '—'}
               </Typography>
             </Grid>
-            <Grid item xs={12} sm={4}>
+            <Grid size={{ xs: 12, sm: 4 }}>
               <Typography variant="body2" color="text.secondary" gutterBottom>
                 Service
               </Typography>
@@ -253,7 +253,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
                 {selectedProjet.nom}
               </Typography>
               <Grid container spacing={2}>
-                <Grid item xs={12} sm={4}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <Typography variant="body2" color="text.secondary">
                     Statut
                   </Typography>
@@ -276,7 +276,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
                     }}
                   />
                 </Grid>
-                <Grid item xs={12} sm={4}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <Typography variant="body2" color="text.secondary">
                     Date début
                   </Typography>
@@ -284,7 +284,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
                     {selectedProjet.date_debut ? new Date(selectedProjet.date_debut).toLocaleDateString('fr-FR') : 'Non définie'}
                   </Typography>
                 </Grid>
-                <Grid item xs={12} sm={4}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <Typography variant="body2" color="text.secondary">
                     Date fin
                   </Typography>
@@ -368,7 +368,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
         <Divider sx={{ mb: 3 }} />
 
         <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
               label="Matricule *"
@@ -382,7 +382,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
               variant="outlined"
             />
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
               label="Nom *"
@@ -395,7 +395,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
               size="medium"
             />
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
               label="Prénom"
@@ -405,7 +405,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
               size="medium"
             />
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
               label="Date de naissance"
@@ -431,7 +431,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
         <Divider sx={{ mb: 3 }} />
 
         <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
               label="Téléphone"
@@ -441,7 +441,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
               size="medium"
             />
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
               label="Email"
@@ -454,7 +454,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
               size="medium"
             />
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               fullWidth
               label="Service"
@@ -480,7 +480,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
 
         <Grid container spacing={3}>
           {/* Champ Fonction - LONG */}
-          <Grid item xs={12}>
+          <Grid size={{ xs: 12 }}>
             <input type="hidden" name="fonction" value={formData.fonction || ''} />
             <Autocomplete
               freeSolo
@@ -531,7 +531,7 @@ const AgentModal = ({ open, onClose, initialData, mode, onSave, fonctions, proje
           </Grid>
 
           {/* Champ Projet - LONG */}
-          <Grid item xs={12}>
+          <Grid size={{ xs: 12 }}>
             <input type="hidden" name="projet_id" value={formData.projet_id || ''} />
             <Autocomplete
               options={projets || []}

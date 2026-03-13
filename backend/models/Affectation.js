@@ -30,6 +30,14 @@ const Affectation = sequelize.define('Affectation', {
     allowNull: false,
     defaultValue: DataTypes.NOW
   },
+  projet_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: 'projets',
+      key: 'id'
+    }
+  },
   date_retour: {
     type: DataTypes.DATEONLY
   },

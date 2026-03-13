@@ -303,28 +303,8 @@ const AffectationsPage = ({ userRole }) => {
     {
       field: 'service',
       headerName: 'Service',
-      width: 120,
-      renderCell: (params) => {
-        const service = params.row?.Agent?.service || '—';
-        return (
-          <Chip
-            label={service}
-            size="small"
-            sx={{
-              bgcolor: '#f1f5f9',
-              color: '#475569',
-              fontWeight: 500,
-              fontSize: '0.75rem'
-            }}
-          />
-        );
-      }
-    },
-    {
-      field: 'service',
-      headerName: 'Service',
       width: 150,
-      renderCell: (params) => params.row.Agent?.service || '—'
+      valueGetter: (value, row) => row.Agent?.service || '—'
     },
     {
       field: 'Projet',
@@ -467,7 +447,6 @@ const AffectationsPage = ({ userRole }) => {
         <DataGrid
           rows={filteredAffectations}
           columns={columns}
-          rowCount={filteredAffectations.length}
           loading={loading}
           disableSelectionOnClick
           disableColumnMenu={true}

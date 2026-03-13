@@ -282,7 +282,7 @@ const DashboardPage = () => {
         <Box sx={{ flex: 1, minWidth: 0, height: '100%' }}>
           <Paper sx={{ p: 3, borderRadius: 2, boxShadow: '0 4px 12px rgba(0,0,0,0.05)', height: '100%', display: 'flex', flexDirection: 'column' }}>
             <Typography variant="h6" sx={{ fontWeight: 600, mb: 2, flexShrink: 0 }}>Répartition globale</Typography>
-            <Box sx={{ flexGrow: 1, minHeight: 0 }}>
+            <Box sx={{ flexGrow: 1, minHeight: 300, position: 'relative' }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie

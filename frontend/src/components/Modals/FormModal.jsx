@@ -79,6 +79,12 @@ const FormModal = ({
         if (onSubmit) {
           const formData = new FormData(e.currentTarget);
           const data = Object.fromEntries(formData.entries());
+
+          console.log('--- FORMMODAL SUBMISSION ---');
+          console.log('Title:', title);
+          console.log('Captured Data:', data);
+          console.log('----------------------------');
+
           // Si le formulaire contient des champs natifs, on passe les données
           // Sinon (cas des composants React contrôlés), on appelle sans args
           if (Object.keys(data).length > 0) {

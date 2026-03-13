@@ -33,6 +33,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
   const [formData, setFormData] = useState({
     agent_id: '',
     materiel_id: '',
+    projet_id: '',
     date_affectation: new Date().toISOString().split('T')[0],
     date_retour: '',
     commentaire: '',
@@ -43,6 +44,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
   const [errors, setErrors] = useState({});
   const [selectedAgent, setSelectedAgent] = useState(null);
   const [selectedMateriel, setSelectedMateriel] = useState(null);
+  const [selectedProjet, setSelectedProjet] = useState(null);
   const [filteredMateriels, setFilteredMateriels] = useState([]);
 
   // Logique de filtrage des matériels par service
@@ -64,7 +66,8 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
         date_retour: initialData.date_retour || '',
         commentaire: initialData.commentaire || '',
         statut: initialData.statut || 'en_cours',
-        pv_reception: initialData.pv_reception || null
+        pv_reception: initialData.pv_reception || null,
+        projet_id: initialData.projet_id || ''
       });
 
       // Trouver l'agent et le matériel sélectionnés pour l'autocomplete
@@ -75,6 +78,10 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
       if (initialData.materiel_id && materiels) {
         const materiel = materiels.find(m => m.id === initialData.materiel_id);
         setSelectedMateriel(materiel || null);
+      }
+      if (initialData.projet_id && projets) {
+        const projet = projets.find(p => p.id === initialData.projet_id);
+        setSelectedProjet(projet || null);
       }
     }
   }, [initialData, agents, materiels]);
@@ -150,7 +157,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
           </Box>
           <Divider sx={{ mb: 2 }} />
           <Grid container spacing={3}>
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Agent
               </Typography>
@@ -161,7 +168,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
                 </Typography>
               </Box>
             </Grid>
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Matériel
               </Typography>
@@ -172,7 +179,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
                 </Typography>
               </Box>
             </Grid>
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Projet (via l'agent)
               </Typography>
@@ -193,7 +200,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
           </Box>
           <Divider sx={{ mb: 2 }} />
           <Grid container spacing={3}>
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Date d'affectation
               </Typography>
@@ -201,7 +208,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
                 {formData.date_affectation || '—'}
               </Typography>
             </Grid>
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Date de retour
               </Typography>
@@ -222,7 +229,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
           </Box>
           <Divider sx={{ mb: 2 }} />
           <Grid container spacing={3}>
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Statut
               </Typography>
@@ -236,7 +243,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
                 }}
               />
             </Grid>
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Typography variant="body2" color="text.secondary">
                 Matricule
               </Typography>
@@ -244,7 +251,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
                 {initialData.Agent?.matricule || '—'}
               </Typography>
             </Grid>
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Typography variant="body2" color="text.secondary">
                 Service
               </Typography>
@@ -252,7 +259,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
                 {initialData.Agent?.service || '—'}
               </Typography>
             </Grid>
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 Commentaire
               </Typography>
@@ -283,7 +290,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
         <Divider sx={{ mb: 3 }} />
 
         <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <Autocomplete
               fullWidth
               options={agents || []}
@@ -331,7 +338,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
             />
           </Grid>
 
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <Autocomplete
               fullWidth
               options={filteredMateriels}
@@ -392,11 +399,30 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
         <Divider sx={{ mb: 3 }} />
 
         <Grid container spacing={2}>
-          <Grid item xs={12}>
+          <Grid size={{ xs: 12 }}>
             <Box sx={{ p: 2, bgcolor: '#f8fafc', borderRadius: 1, border: '1px solid #e2e8f0' }}>
-              <Typography variant="body2" color="text.secondary">
-                Le projet est déterminé par l'affectation de l'agent.
-                {selectedAgent?.projet?.nom ? ` Actuellement: ${selectedAgent.projet.nom}` : ' Aucun projet affecté à cet agent'}
+              <Autocomplete
+                fullWidth
+                options={projets || []}
+                getOptionLabel={(option) => option.nom || ''}
+                value={selectedProjet}
+                onChange={(event, newValue) => {
+                  setSelectedProjet(newValue);
+                  setFormData(prev => ({ ...prev, projet_id: newValue?.id || '' }));
+                }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Projet"
+                    placeholder="Choisir un projet..."
+                    size="small"
+                    fullWidth
+                  />
+                )}
+                disabled={isReadOnly}
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+                {selectedAgent?.projet?.nom ? `Projet par défaut de l'agent : ${selectedAgent.projet.nom}` : "L'agent n'a pas de projet par défaut."}
               </Typography>
             </Box>
           </Grid>
@@ -414,7 +440,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
         <Divider sx={{ mb: 3 }} />
 
         <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               name="date_affectation"
               label="Date d'affectation"
@@ -431,7 +457,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
             />
           </Grid>
 
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               name="date_retour"
               label="Date de retour"
@@ -459,7 +485,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
         <Divider sx={{ mb: 3 }} />
 
         <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <FormControl fullWidth size="small">
               <InputLabel>Statut</InputLabel>
               <Select
@@ -479,7 +505,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
             </FormControl>
           </Grid>
 
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               name="commentaire"
               label="Commentaire"
@@ -506,7 +532,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
         <Divider sx={{ mb: 3 }} />
 
         <Grid container spacing={2}>
-          <Grid item xs={12}>
+          <Grid size={{ xs: 12 }}>
             <Box>
               <input
                 type="file"
@@ -569,6 +595,7 @@ const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => 
       {/* Hidden inputs to ensure FormData captures agent_id and materiel_id */}
       <input type="hidden" name="agent_id" value={formData.agent_id} />
       <input type="hidden" name="materiel_id" value={formData.materiel_id} />
+      <input type="hidden" name="projet_id" value={formData.projet_id} />
     </Box>
   );
 };

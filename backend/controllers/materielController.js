@@ -8,7 +8,19 @@ exports.getAllMateriels = async (req, res) => {
         { model: EtatMateriel, attributes: ['id', 'libelle'] },
         { model: Localisation, attributes: ['id', 'nom', 'ville'] },
         { model: Projet, attributes: ['id', 'nom'] },
-        { model: Marque, attributes: ['id', 'nom'] }
+        { model: Marque, attributes: ['id', 'nom'] },
+        {
+          model: Affectation,
+          where: { statut: 'en_cours' },
+          required: false,
+          include: [
+            {
+              model: Agent,
+              attributes: ['id', 'nom', 'prenom', 'matricule'],
+              include: [{ model: Projet, as: 'projet', attributes: ['id', 'nom'] }]
+            }
+          ]
+        }
       ],
       order: [['createdAt', 'DESC']]
     };
@@ -62,7 +74,9 @@ exports.createMateriel = async (req, res) => {
   try {
     const { libelle, numero_serie, type_id, etat_id, date_acquisition, valeur, localisation_id, id_projet, marque_id, description } = req.body;
 
-    console.log('Tentative création matériel avec:', req.body);
+    console.log('--- CREATE MATERIEL REQUEST ---');
+    console.log('Body:', JSON.stringify(req.body, null, 2));
+    console.log('-------------------------------');
 
     const materiel = await Materiel.create({
       libelle,

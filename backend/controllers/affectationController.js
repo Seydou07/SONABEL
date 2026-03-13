@@ -45,6 +45,12 @@ exports.getAllAffectations = async (req, res) => {
           include: [{ model: Projet, as: 'projet', attributes: ['id', 'nom'] }]
         },
         {
+          model: Projet,
+          as: 'projet',
+          attributes: ['id', 'nom'],
+          required: false
+        },
+        {
           model: PvReceptionAffectation,
           as: 'pvReception',
           required: false
@@ -56,23 +62,34 @@ exports.getAllAffectations = async (req, res) => {
 
     // Construire les URLs pour les PV et nettoyer les objets
     const cleanedAffectations = affectations.map(aff => {
-      const plainAffectation = aff.get({ plain: true });
+      try {
+        const plainAffectation = aff.get({ plain: true });
 
-      // Ajouter l'URL du PV si disponible
-      if (plainAffectation.pvReception && plainAffectation.pvReception.length > 0) {
-        plainAffectation.pv_reception = `http://localhost:3001/uploads/pv_reception/${plainAffectation.pvReception[0].nom_fichier}`;
+        // Ajouter l'URL du PV si disponible avec vérification de sécurité
+        if (plainAffectation.pvReception && Array.isArray(plainAffectation.pvReception) && plainAffectation.pvReception.length > 0) {
+          const fileName = plainAffectation.pvReception[0].nom_fichier;
+          if (fileName) {
+            plainAffectation.pv_reception = `http://localhost:3001/uploads/pv_reception/${fileName}`;
+          }
+        }
+
+        // Supprimer l'objet pvReception pour éviter les données en double
+        delete plainAffectation.pvReception;
+
+        return plainAffectation;
+      } catch (mapError) {
+        console.error('Erreur mapping affectation:', mapError);
+        return aff.get({ plain: true });
       }
-
-      // Supprimer l'objet pvReception pour éviter les données en double
-      delete plainAffectation.pvReception;
-
-      return plainAffectation;
     });
 
     res.json(cleanedAffectations);
   } catch (error) {
-    console.error('Erreur récupération affectations:', error);
-    res.status(500).json({ message: 'Erreur lors de la récupération des affectations' });
+    console.error('❌ Erreur récupération affectations:', error);
+    res.status(500).json({
+      message: 'Erreur lors de la récupération des affectations',
+      error: error.message
+    });
   }
 };
 
@@ -101,9 +118,9 @@ exports.getAffectationById = async (req, res) => {
 
 exports.createAffectation = async (req, res) => {
   try {
-    const { materiel_id, agent_id, date_affectation, date_retour, commentaire } = req.body;
+    const { materiel_id, agent_id, projet_id, date_affectation, date_retour, commentaire } = req.body;
 
-    console.log('Création affectation - Données reçues:', { materiel_id, agent_id, date_affectation, date_retour, commentaire });
+    console.log('Création affectation - Données reçues:', { materiel_id, agent_id, projet_id, date_affectation, date_retour, commentaire });
 
     // Vérifier si le matériel est au statut 'Disponible' (etat_id = 1)
     const materiel = await Materiel.findByPk(materiel_id);
@@ -135,6 +152,7 @@ exports.createAffectation = async (req, res) => {
     const affectation = await Affectation.create({
       materiel_id: parseInt(materiel_id) || null,
       agent_id: parseInt(agent_id) || null,
+      projet_id: parseInt(projet_id) || null,
       date_affectation,
       date_retour: date_retour || null,
       commentaire: commentaire || '',
@@ -142,8 +160,11 @@ exports.createAffectation = async (req, res) => {
       created_by: req.user?.username || 'system'
     });
 
-    // Mettre à jour le statut du matériel à 'Affecté' (ID 2 supposé, ou simplement différent de 1)
-    await materiel.update({ etat_id: 2 });
+    // Mettre à jour le statut du matériel à 'Affecté' (ID 2) et enlever la localisation (magasin)
+    await materiel.update({
+      etat_id: 2,
+      localisation_id: null
+    });
 
     console.log('Affectation créée (brute):', JSON.stringify(affectation, null, 2));
 
@@ -266,33 +287,38 @@ exports.deleteAffectation = async (req, res) => {
       return res.status(404).json({ message: 'Affectation non trouvée' });
     }
 
-    // Mettre le statut à "terminé" au lieu de supprimer
-    await affectation.update({
-      statut: 'termine',
-      date_retour: new Date().toISOString().split('T')[0]
-    });
+    const materiel_id = affectation.materiel_id;
+    const agent_id = affectation.agent_id;
+    const materiel_libelle = affectation.Materiel?.libelle || 'matériel';
+    const agent_fullname = affectation.Agent ? `${affectation.Agent.nom} ${affectation.Agent.prenom}` : '';
 
     // Remettre le matériel en 'Disponible' (ID 1)
-    if (affectation.Materiel) {
-      await affectation.Materiel.update({ etat_id: 1 });
+    if (affectation.materiel_id) {
+      await Materiel.update(
+        { etat_id: 1 },
+        { where: { id: affectation.materiel_id } }
+      );
     }
 
-    // Tracer le retour dans l'historique
+    // Tracer la suppression/retour dans l'historique
     try {
       await Historique.create({
-        materiel_id: affectation.materiel_id,
-        ancien_agent_id: affectation.agent_id,
-        type_mouvement: 'retour',
+        materiel_id: materiel_id,
+        ancien_agent_id: agent_id,
+        type_mouvement: 'suppression_affectation',
         date_mouvement: new Date(),
-        commentaire: `Retour de ${affectation.Materiel?.libelle || 'matériel'} au magasin (était chez ${affectation.Agent?.nom || ''} ${affectation.Agent?.prenom || ''})`
+        commentaire: `Suppression de l'affectation: ${materiel_libelle} (était chez ${agent_fullname}). Matériel remis en disponible.`
       });
     } catch (histError) {
       console.error('Erreur trace historique (non-bloquant):', histError);
     }
 
-    res.json({ message: 'Matériel retourné au magasin avec succès' });
+    // Suppression RÉELLE de l'affectation
+    await affectation.destroy();
+
+    res.json({ message: 'Affectation supprimée et matériel remis en stock avec succès' });
   } catch (error) {
-    console.error('Erreur retour matériel:', error);
-    res.status(500).json({ message: 'Erreur lors du retour du matériel' });
+    console.error('Erreur suppression affectation:', error);
+    res.status(500).json({ message: 'Erreur lors de la suppression de l\'affectation' });
   }
 };
