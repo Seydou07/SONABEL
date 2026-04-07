@@ -38,10 +38,12 @@ const upload = multer({
 router.use(protect);
 
 router.get('/', filterByService, affectationController.getAllAffectations);
+router.get('/pending-returns', affectationController.getPendingReturns);
 router.get('/:id', filterByService, affectationController.getAffectationById);
 
 router.post('/', authorize('admin', 'manager', 'user'), upload.single('pv_reception'), affectationController.createAffectation);
+router.post('/:id/checkin', authorize('admin', 'manager', 'user'), affectationController.checkinAffectation);
 router.put('/:id', authorize('admin', 'manager'), affectationController.updateAffectation);
-router.delete('/:id', authorize('admin', 'manager'), affectationController.deleteAffectation);
+router.delete('/:id', admin, affectationController.deleteAffectation);
 
 module.exports = router;

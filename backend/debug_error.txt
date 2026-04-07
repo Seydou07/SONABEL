@@ -1,0 +1,11 @@
+SequelizeEagerLoadingError: Projet is associated to Affectation using an alias. You must use the 'as' keyword to specify the alias within your include statement.
+    at Affectation._getIncludedAssociation (C:\Users\dsi\Desktop\gestion-app\backend\node_modules\sequelize\lib\model.js:576:13)
+    at Affectation._validateIncludedElement (C:\Users\dsi\Desktop\gestion-app\backend\node_modules\sequelize\lib\model.js:502:53)
+    at C:\Users\dsi\Desktop\gestion-app\backend\node_modules\sequelize\lib\model.js:421:37
+    at Array.map (<anonymous>)
+    at Affectation._validateIncludedElements (C:\Users\dsi\Desktop\gestion-app\backend\node_modules\sequelize\lib\model.js:417:39)
+    at Materiel._validateIncludedElement (C:\Users\dsi\Desktop\gestion-app\backend\node_modules\sequelize\lib\model.js:557:38)
+    at C:\Users\dsi\Desktop\gestion-app\backend\node_modules\sequelize\lib\model.js:421:37
+    at Array.map (<anonymous>)
+    at Materiel._validateIncludedElements (C:\Users\dsi\Desktop\gestion-app\backend\node_modules\sequelize\lib\model.js:417:39)
+    at Materiel.findAll (C:\Users\dsi\Desktop\gestion-app\backend\node_modules\sequelize\lib\model.js:1124:12)

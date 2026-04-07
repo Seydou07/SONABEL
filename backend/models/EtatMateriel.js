@@ -13,6 +13,10 @@ const EtatMateriel = sequelize.define('EtatMateriel', {
     allowNull: false,
     unique: true
   },
+  couleur: {
+    type: DataTypes.STRING(20),
+    allowNull: true
+  },
   description: {
     type: DataTypes.TEXT
   }

@@ -1,542 +1,443 @@
-// pages/pv/PvModal.jsx
-import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback } from 'react';
-import {
-  Box,
-  TextField,
-  Divider,
-  Typography,
-  Grid,
-  Paper,
-  Button,
-  Chip,
-  Stack,
-  Autocomplete,
-  LinearProgress
-} from '@mui/material';
-import DescriptionIcon from '@mui/icons-material/Description';
-import EventIcon from '@mui/icons-material/Event';
-import WorkIcon from '@mui/icons-material/Work';
-import AttachFileIcon from '@mui/icons-material/AttachFile';
-import UploadFileIcon from '@mui/icons-material/UploadFile';
-import CloudUploadIcon from '@mui/icons-material/CloudUpload';
-import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
-import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import VisibilityIcon from '@mui/icons-material/Visibility';
-import DownloadIcon from '@mui/icons-material/Download';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import pvService from '../../services/pvService';
+import React, { useState, useEffect } from 'react';
+import FormModal from '../../components/Modals/FormModal';
+import { FileText, Calendar, MapPin, User, Info, Search, X, Check, Upload, Trash2 } from 'lucide-react';
+import { cn } from '../../utils/cn';
 
-const formatFileSize = (bytes) => {
-  if (!bytes) return '';
-  if (bytes < 1024) return bytes + ' o';
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' Ko';
-  return (bytes / (1024 * 1024)).toFixed(1) + ' Mo';
-};
+// Composant de liste déroulante personnalisée (extérieur pour éviter la perte de focus)
+const CustomSelect = ({ label, value, displayValue, onChange, options, searchTerm, setSearchTerm, isOpen, setIsOpen, placeholder, error, onClear, dropdownClass, showMatriculeInInput = false }) => (
+  <div className={cn("relative", dropdownClass)}>
+    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block">
+      {label}
+    </label>
+    <div className="relative group">
+      <div className={cn(
+        "w-full h-10 px-3 bg-white border border-slate-200 rounded-[2rem] text-sm font-bold flex items-center transition-all group-hover:border-fleet/40",
+        isOpen ? "ring-2 ring-fleet/10 border-fleet" : "",
+        error ? "border-rose-300" : ""
+      )}>
+        <input
+          type="text"
+          value={isOpen ? searchTerm : (displayValue || '')}
+          onChange={(e) => {
+            const val = e.target.value;
+            setSearchTerm(val);
+            if (!isOpen) setIsOpen(true);
+            onChange(val);
+          }}
+          onFocus={() => {
+            setIsOpen(true);
+            setSearchTerm(displayValue || '');
+          }}
+          placeholder={placeholder}
+          className="w-full bg-transparent border-none focus:outline-none text-slate-900 font-semibold italic placeholder:text-slate-400 placeholder:font-medium uppercase"
+        />
+        <div className="flex items-center gap-1.5">
+          {value && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClear();
+                setSearchTerm('');
+              }}
+              className="p-1 text-slate-300 hover:text-rose-500 transition-colors"
+            >
+              <X size={14} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsOpen(!isOpen);
+            }}
+            className={cn("p-1 transition-transform duration-200", isOpen ? "rotate-180" : "")}
+          >
+            <Search size={14} className="text-slate-400" />
+          </button>
+        </div>
+      </div>
+      
+      {isOpen && (
+        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-[1.5rem] shadow-2xl z-[100] overflow-hidden animate-in fade-in slide-in-from-top-1">
+          <div className="max-h-48 overflow-y-auto no-scrollbar">
+            {options.length > 0 ? (
+              options.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => {
+                    onChange(option.id);
+                    setIsOpen(false);
+                    setSearchTerm('');
+                  }}
+                  className="w-full px-4 py-3 text-left hover:bg-slate-50 flex items-center justify-between transition-colors group border-b border-slate-50 last:border-0"
+                >
+                  <div className="flex flex-col">
+                    <span className="text-[11px] font-black text-slate-900 uppercase tracking-tight italic group-hover:text-fleet transition-colors">
+                      {option.nom} {option.prenom || ''}
+                    </span>
+                    {option.matricule && (
+                      <span className="text-[9px] font-bold text-slate-400 uppercase mt-0.5">Matricule: {option.matricule}</span>
+                    )}
+                  </div>
+                  {String(value) === String(option.id) && <Check size={14} className="text-fleet" />}
+                </button>
+              ))
+            ) : (
+              <div className="px-4 py-6 text-[10px] font-black text-slate-300 uppercase tracking-widest text-center italic">
+                {searchTerm ? 'Aucun résultat trouvé' : 'Commencez à saisir...'}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+    {error && <p className="text-rose-500 text-[10px] font-bold mt-1 uppercase tracking-wider">{error}</p>}
+  </div>
+);
 
-const getFileIcon = (fileName) => {
-  if (!fileName) return <InsertDriveFileIcon />;
-  const ext = fileName.split('.').pop().toLowerCase();
-  if (ext === 'pdf') return <PictureAsPdfIcon sx={{ color: '#d32f2f', fontSize: 40 }} />;
-  return <InsertDriveFileIcon sx={{ color: '#1565c0', fontSize: 40 }} />;
-};
-
-const PvModal = forwardRef(({ mode, initialData, agents, projets, onSubmit }, ref) => {
+const PvModal = ({ open, onClose, initialData, onSave, agents, projets, user, defaultService }) => {
   const [formData, setFormData] = useState({
     numero_marche: '',
     objet: '',
-    date_reception: new Date().toISOString().split('T')[0],
+    date_reception: '',
     lieu: '',
     observations: '',
+    agent_id: '',
     projet_id: '',
+    service: '',
     fichier: null
   });
 
   const [errors, setErrors] = useState({});
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [isDragOver, setIsDragOver] = useState(false);
+  const [filePreview, setFilePreview] = useState(null);
+  
+  const [agentSearchTerm, setAgentSearchTerm] = useState('');
+  const [projetSearchTerm, setProjetSearchTerm] = useState('');
+  const [agentDropdownOpen, setAgentDropdownOpen] = useState(false);
+  const [projetDropdownOpen, setProjetDropdownOpen] = useState(false);
 
   useEffect(() => {
     if (initialData) {
       setFormData({
         numero_marche: initialData.numero_marche || '',
         objet: initialData.objet || '',
-        date_reception: initialData.date_reception || new Date().toISOString().split('T')[0],
+        date_reception: initialData.date_reception ? initialData.date_reception.split('T')[0] : '',
         lieu: initialData.lieu || '',
         observations: initialData.observations || '',
-        projet_id: initialData.projet_id || '',
+        agent_id: initialData.agent_id || initialData.agent_nom || '',
+        projet_id: initialData.projet_id || initialData.projet_nom || '',
+        service: initialData.service || '',
+        fichier: initialData.fichier || null
+      });
+      if (initialData.fichier) {
+        setFilePreview(initialData.fichier);
+      }
+    } else {
+      setFormData({
+        numero_marche: '',
+        objet: '',
+        date_reception: '',
+        lieu: '',
+        observations: '',
+        agent_id: '',
+        projet_id: '',
+        service: user?.role === 'admin' 
+          ? (defaultService && defaultService !== 'ALL' ? defaultService : '') 
+          : (user?.service || ''),
         fichier: null
       });
-      setSelectedFile(null);
+      setFilePreview(null);
     }
-  }, [initialData]);
+    setErrors({});
+  }, [initialData, open, user, defaultService]);
+
+  // Fermer les dropdowns quand on clique en dehors
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (agentDropdownOpen && !event.target.closest('.agent-dropdown')) {
+        setAgentDropdownOpen(false);
+      }
+      if (projetDropdownOpen && !event.target.closest('.projet-dropdown')) {
+        setProjetDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [agentDropdownOpen, projetDropdownOpen]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: '' }));
-    }
+    if (errors[name]) setErrors(prev => ({ ...prev, [name]: '' }));
   };
-
-  const handleFileSelect = useCallback((file) => {
-    if (file) {
-      const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png'];
-      if (!allowedTypes.includes(file.type)) {
-        setErrors(prev => ({ ...prev, fichier: 'Format non supporté. Utilisez PDF, DOC, DOCX, JPG ou PNG.' }));
-        return;
-      }
-      if (file.size > 10 * 1024 * 1024) {
-        setErrors(prev => ({ ...prev, fichier: 'Le fichier ne doit pas dépasser 10 Mo.' }));
-        return;
-      }
-      setSelectedFile(file);
-      setFormData(prev => ({ ...prev, fichier: file }));
-      setErrors(prev => ({ ...prev, fichier: '' }));
-    }
-  }, []);
 
   const handleFileChange = (e) => {
-    handleFileSelect(e.target.files[0]);
+    const file = e.target.files[0];
+    if (file) {
+      setFormData(prev => ({ ...prev, fichier: file }));
+      setFilePreview(file);
+    }
   };
 
-  const handleRemoveFile = () => {
-    setSelectedFile(null);
+  const removeFile = () => {
     setFormData(prev => ({ ...prev, fichier: null }));
-  };
-
-  // Drag and Drop
-  const handleDragOver = (e) => {
-    e.preventDefault();
-    setIsDragOver(true);
-  };
-
-  const handleDragLeave = (e) => {
-    e.preventDefault();
-    setIsDragOver(false);
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    setIsDragOver(false);
-    const file = e.dataTransfer.files[0];
-    handleFileSelect(file);
+    setFilePreview(null);
   };
 
   const validate = () => {
     const newErrors = {};
-    if (!formData.numero_marche.trim()) newErrors.numero_marche = 'Le numéro de marché est requis';
-    if (!formData.objet.trim()) newErrors.objet = "L'objet est requis";
-    if (!formData.date_reception) newErrors.date_reception = 'La date est requise';
+    if (!formData.numero_marche) newErrors.numero_marche = "Requis";
+    if (!formData.objet) newErrors.objet = "Requis";
+    if (!formData.date_reception) newErrors.date_reception = "Requis";
+    if (!formData.agent_id) newErrors.agent_id = "Requis";
+    if (user?.role === 'admin' && !formData.service) newErrors.service = "Requis";
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  // Exposer getData et validate au parent
-  useImperativeHandle(ref, () => ({
-    getData: () => formData,
-    validate: () => validate(),
-    getFile: () => selectedFile
-  }));
+  const handleSubmit = async () => {
+    if (!validate()) return;
+    if (onSave) await onSave(formData);
+    onClose();
+  };
 
-  const isReadOnly = mode === 'view';
+  // Filtrage par service puis par recherche
+  const filteredAgentsByService = (agents || []).filter(agent => {
+    if (!formData.service) return true;
+    if (formData.service === 'SONABEL' && !agent.service) return true;
+    return agent.service === formData.service;
+  });
+  const filteredAgents = filteredAgentsByService.filter(agent => {
+    const search = String(agentSearchTerm || '').toLowerCase();
+    const agentData = `${agent.nom || ''} ${agent.prenom || ''} ${agent.matricule || ''}`.toLowerCase();
+    return agentData.includes(search);
+  });
 
-  // ─── MODE VUE (Fiche de consultation) ───
-  if (isReadOnly) {
-    return (
-      <Box>
-        {/* Informations du marché */}
-        <Paper elevation={0} sx={{ p: 2.5, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-            <WorkIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-              Informations du marché
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 2 }} />
-          <Grid container spacing={2}>
-            <Grid item xs={6}>
-              <Typography variant="caption" color="text.secondary">N° Marché</Typography>
-              <Typography variant="body1" sx={{ fontWeight: 500 }}>{initialData?.numero_marche || '—'}</Typography>
-            </Grid>
-            <Grid item xs={6}>
-              <Typography variant="caption" color="text.secondary">Projet</Typography>
-              <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                {initialData?.Projet?.nom || '—'}
-              </Typography>
-            </Grid>
-            <Grid item xs={12}>
-              <Typography variant="caption" color="text.secondary">Objet</Typography>
-              <Typography variant="body1" sx={{ fontWeight: 500 }}>{initialData?.objet || '—'}</Typography>
-            </Grid>
-          </Grid>
-        </Paper>
+  const filteredProjetsByService = (projets || []).filter(projet => {
+    if (!formData.service) return true;
+    if (formData.service === 'SONABEL' && !projet.service) return true;
+    return projet.service === formData.service;
+  });
+  const filteredProjets = filteredProjetsByService.filter(projet => {
+    const search = String(projetSearchTerm || '').toLowerCase();
+    return (projet.nom || '').toLowerCase().includes(search);
+  });
 
-        {/* Date et lieu */}
-        <Paper elevation={0} sx={{ p: 2.5, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-            <EventIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-              Date et lieu de réception
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 2 }} />
-          <Grid container spacing={2}>
-            <Grid item xs={6}>
-              <Typography variant="caption" color="text.secondary">Date de réception</Typography>
-              <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                {initialData?.date_reception
-                  ? new Date(initialData.date_reception).toLocaleDateString('fr-FR')
-                  : '—'}
-              </Typography>
-            </Grid>
-            <Grid item xs={6}>
-              <Typography variant="caption" color="text.secondary">Lieu</Typography>
-              <Typography variant="body1" sx={{ fontWeight: 500 }}>{initialData?.lieu || '—'}</Typography>
-            </Grid>
-          </Grid>
-        </Paper>
+  const getAgentLabel = (val) => {
+    if (!val) return '';
+    // Si c'est un ID numérique (stocké en tant que nombre ou string numérique)
+    const isNumeric = !isNaN(parseFloat(val)) && isFinite(val);
+    if (!isNumeric) return val;
+    
+    // Si c'est un nombre, c'est une sélection de la liste -> On cherche l'agent
+    const agent = agents?.find(a => String(a.id) === String(val));
+    if (agent) {
+      return `${agent.nom} ${agent.prenom} [${agent.matricule}]`;
+    }
+    return val;
+  };
 
-        {/* Observations */}
-        {initialData?.observations && (
-          <Paper elevation={0} sx={{ p: 2.5, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-              <DescriptionIcon sx={{ color: '#006400', mr: 1 }} />
-              <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-                Observations
-              </Typography>
-            </Box>
-            <Divider sx={{ mb: 2 }} />
-            <Typography variant="body2">{initialData.observations}</Typography>
-          </Paper>
-        )}
+  const getProjetLabel = (val) => {
+    if (!val) return '';
+    const isNumeric = !isNaN(parseFloat(val)) && isFinite(val);
+    if (!isNumeric) return val;
+    const projet = projets?.find(p => String(p.id) === String(val));
+    return projet ? projet.nom : val;
+  };
 
-        {/* Document attaché */}
-        <Paper elevation={0} sx={{ p: 2.5, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-            <AttachFileIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-              Document attaché
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 2 }} />
-
-          {initialData?.fichier ? (
-            <Box sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              p: 2,
-              bgcolor: '#fff',
-              borderRadius: 2,
-              border: '1px solid #e0e0e0'
-            }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                {getFileIcon(initialData.fichier_original || initialData.fichier)}
-                <Box>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                    {initialData.fichier_original || initialData.fichier}
-                  </Typography>
-                  <Chip
-                    icon={<CheckCircleIcon />}
-                    label="Document disponible"
-                    size="small"
-                    color="success"
-                    variant="outlined"
-                    sx={{ mt: 0.5 }}
-                  />
-                </Box>
-              </Box>
-              <Stack direction="row" spacing={1}>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<VisibilityIcon />}
-                  onClick={() => window.open(pvService.getViewFileUrl(initialData.id), '_blank')}
-                  sx={{ color: '#006400', borderColor: '#006400' }}
-                >
-                  Consulter
-                </Button>
-                <Button
-                  size="small"
-                  variant="contained"
-                  startIcon={<DownloadIcon />}
-                  onClick={async () => {
-                    try {
-                      const blob = await pvService.downloadFile(initialData.id);
-                      const url = window.URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = initialData.fichier_original || `pv-${initialData.id}.pdf`;
-                      document.body.appendChild(a);
-                      a.click();
-                      window.URL.revokeObjectURL(url);
-                      document.body.removeChild(a);
-                    } catch (err) {
-                      console.error('Erreur téléchargement:', err);
-                    }
-                  }}
-                  sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005000' } }}
-                >
-                  Télécharger
-                </Button>
-              </Stack>
-            </Box>
-          ) : (
-            <Box sx={{
-              p: 3,
-              textAlign: 'center',
-              bgcolor: '#fff',
-              borderRadius: 2,
-              border: '1px dashed #ccc'
-            }}>
-              <InsertDriveFileIcon sx={{ fontSize: 40, color: '#ccc', mb: 1 }} />
-              <Typography variant="body2" color="text.secondary">
-                Aucun document attaché à ce PV
-              </Typography>
-            </Box>
-          )}
-        </Paper>
-      </Box>
-    );
-  }
-
-  // ─── MODE ÉDITION / AJOUT ───
   return (
-    <Box>
-      {/* Section 1 - Informations du marché */}
-      <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <WorkIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Informations du marché
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 2 }} />
-
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Numéro de marché *"
-              name="numero_marche"
-              value={formData.numero_marche}
-              onChange={handleChange}
-              error={!!errors.numero_marche}
-              helperText={errors.numero_marche}
-              size="small"
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <Autocomplete
-              options={projets || []}
-              getOptionLabel={(option) => option?.nom || ''}
-              value={projets?.find(p => p.id === formData.projet_id) || null}
-              onChange={(e, newValue) => {
-                setFormData(prev => ({ ...prev, projet_id: newValue?.id || '' }));
-              }}
-              renderInput={(params) => (
-                <TextField {...params} label="Projet (optionnel)" size="small" />
-              )}
-              isOptionEqualToValue={(option, value) => option.id === value.id}
-            />
-          </Grid>
-          <Grid item xs={12}>
-            <TextField
-              fullWidth
-              label="Objet du marché *"
-              name="objet"
-              value={formData.objet}
-              onChange={handleChange}
-              error={!!errors.objet}
-              helperText={errors.objet}
-              size="small"
-            />
-          </Grid>
-        </Grid>
-      </Paper>
-
-      {/* Section 2 - Date et lieu */}
-      <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <EventIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Date et lieu de réception
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 2 }} />
-
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Date de réception *"
-              name="date_reception"
-              type="date"
-              value={formData.date_reception}
-              onChange={handleChange}
-              error={!!errors.date_reception}
-              helperText={errors.date_reception}
-              InputLabelProps={{ shrink: true }}
-              size="small"
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Lieu de réception"
-              name="lieu"
-              value={formData.lieu}
-              onChange={handleChange}
-              size="small"
-              placeholder="Ex: Magasin central, Site..."
-            />
-          </Grid>
-        </Grid>
-      </Paper>
-
-      {/* Section 3 - Observations */}
-      <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <DescriptionIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Observations
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 2 }} />
-        <TextField
-          fullWidth
-          name="observations"
-          value={formData.observations}
-          onChange={handleChange}
-          size="small"
-          multiline
-          rows={3}
-          placeholder="Observations éventuelles..."
-        />
-      </Paper>
-
-      {/* Section 4 - Upload de fichier (Drag & Drop) */}
-      <Paper elevation={0} sx={{ p: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <CloudUploadIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Document PV
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 2 }} />
-
-        {!selectedFile && !initialData?.fichier ? (
-          // Zone de drag & drop
-          <Box
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            sx={{
-              border: isDragOver ? '2px dashed #006400' : '2px dashed #ccc',
-              borderRadius: 2,
-              p: 4,
-              textAlign: 'center',
-              bgcolor: isDragOver ? 'rgba(0, 100, 0, 0.05)' : '#fff',
-              cursor: 'pointer',
-              transition: 'all 0.2s',
-              '&:hover': {
-                borderColor: '#006400',
-                bgcolor: 'rgba(0, 100, 0, 0.02)'
-              }
-            }}
-            component="label"
-          >
-            <input
-              type="file"
-              hidden
-              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-              onChange={handleFileChange}
-            />
-            <CloudUploadIcon sx={{ fontSize: 48, color: isDragOver ? '#006400' : '#ccc', mb: 1 }} />
-            <Typography variant="body1" sx={{ fontWeight: 500, color: '#333' }}>
-              Glissez-déposez votre fichier ici
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              ou cliquez pour sélectionner un fichier
-            </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-              PDF, DOC, DOCX, JPG, PNG — Max 10 Mo
-            </Typography>
-          </Box>
-        ) : (
-          // Fichier sélectionné
-          <Box sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            p: 2,
-            bgcolor: '#fff',
-            borderRadius: 2,
-            border: '1px solid #e0e0e0'
-          }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              {getFileIcon(selectedFile?.name || initialData?.fichier_original)}
-              <Box>
-                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                  {selectedFile?.name || initialData?.fichier_original || 'Document existant'}
-                </Typography>
-                {selectedFile && (
-                  <Typography variant="caption" color="text.secondary">
-                    {formatFileSize(selectedFile.size)}
-                  </Typography>
-                )}
-                <Chip
-                  icon={<CheckCircleIcon />}
-                  label={selectedFile ? "Nouveau fichier prêt" : "Fichier existant"}
-                  size="small"
-                  color={selectedFile ? "success" : "info"}
-                  variant="outlined"
-                  sx={{ display: 'block', mt: 0.5, width: 'fit-content' }}
-                />
-              </Box>
-            </Box>
-            <Stack direction="row" spacing={1}>
-              <Button
-                size="small"
-                variant="outlined"
-                component="label"
-                startIcon={<UploadFileIcon />}
-                sx={{ color: '#006400', borderColor: '#006400' }}
-              >
-                Changer
-                <input
-                  type="file"
-                  hidden
-                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                  onChange={handleFileChange}
-                />
-              </Button>
-              {selectedFile && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="error"
-                  startIcon={<DeleteOutlineIcon />}
-                  onClick={handleRemoveFile}
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={initialData ? 'Modifier le PV' : 'Nouveau PROCÈS-VERBAL'}
+      onSubmit={handleSubmit}
+      icon={FileText}
+      maxWidth="3xl"
+    >
+      <div className="space-y-6">
+        {/* Section Identifiants */}
+        <div className="p-5 bg-slate-50 rounded-[2rem] border border-slate-100 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 flex items-center gap-2">
+              <Info size={14} /> Références du Marché
+            </h3>
+            {user?.role === 'admin' && (
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase text-slate-400">Service :</span>
+                <select
+                  name="service"
+                  value={formData.service}
+                  onChange={handleChange}
+                  className={cn(
+                    "px-3 py-1 bg-white border border-slate-200 rounded-full text-[10px] font-black uppercase focus:outline-none focus:ring-2 focus:ring-fleet/20",
+                    errors.service && "border-rose-300"
+                  )}
                 >
-                  Retirer
-                </Button>
+                  <option value="">Sélectionner</option>
+                  <option value="SONABEL">SONABEL</option>
+                  <option value="PEDCEL">PEDCEL</option>
+                </select>
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="col-span-2 md:col-span-1">
+              <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Numéro de Marché *</label>
+              <input
+                type="text"
+                name="numero_marche"
+                value={formData.numero_marche}
+                onChange={handleChange}
+                className={cn(
+                  "w-full px-3 py-2 bg-white border border-slate-200 rounded-[2rem] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20",
+                  errors.numero_marche && "border-rose-300"
+                )}
+                placeholder="PV-2024-XXX"
+              />
+              {errors.numero_marche && <p className="text-rose-500 text-[10px] font-bold mt-1 uppercase">{errors.numero_marche}</p>}
+            </div>
+            <div className="col-span-2 md:col-span-1">
+              <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Date de Réception *</label>
+              <div className="relative">
+                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+                <input
+                  type="date"
+                  name="date_reception"
+                  value={formData.date_reception}
+                  onChange={handleChange}
+                  className={cn(
+                    "w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-[2rem] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20",
+                    errors.date_reception && "border-rose-300"
+                  )}
+                />
+              </div>
+              {errors.date_reception && <p className="text-rose-500 text-[10px] font-bold mt-1 uppercase">{errors.date_reception}</p>}
+            </div>
+            <div className="col-span-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Objet du PV *</label>
+              <input
+                type="text"
+                name="objet"
+                value={formData.objet}
+                onChange={handleChange}
+                className={cn(
+                  "w-full px-3 py-2 bg-white border border-slate-200 rounded-[2rem] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20",
+                  errors.objet && "border-rose-300"
+                )}
+                placeholder="Ex: ACQUISITION DE MATÉRIEL INFORMATIQUE"
+              />
+              {errors.objet && <p className="text-rose-500 text-[10px] font-bold mt-1 uppercase">{errors.objet}</p>}
+            </div>
+          </div>
+        </div>
+
+        {/* Section Intervenants */}
+        <div className="p-5 bg-slate-50 rounded-[2rem] border border-slate-100 space-y-4">
+          <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 flex items-center gap-2">
+            <User size={14} /> Acteurs & Lieu
+          </h3>
+          <div className="grid grid-cols-2 gap-4">
+            <CustomSelect
+              label="Agent Responsable *"
+              value={formData.agent_id}
+              displayValue={getAgentLabel(formData.agent_id)}
+              onChange={(val) => setFormData(p => ({ ...p, agent_id: val }))}
+              options={filteredAgents}
+              searchTerm={agentSearchTerm}
+              setSearchTerm={setAgentSearchTerm}
+              isOpen={agentDropdownOpen}
+              setIsOpen={setAgentDropdownOpen}
+              placeholder="Saisir ou sélectionner..."
+              error={errors.agent_id}
+              onClear={() => setFormData(p => ({ ...p, agent_id: '' }))}
+              dropdownClass="agent-dropdown"
+            />
+            <CustomSelect
+              label="Projet Associé"
+              value={formData.projet_id}
+              displayValue={getProjetLabel(formData.projet_id)}
+              onChange={(val) => setFormData(p => ({ ...p, projet_id: val }))}
+              options={filteredProjets}
+              searchTerm={projetSearchTerm}
+              setSearchTerm={setProjetSearchTerm}
+              isOpen={projetDropdownOpen}
+              setIsOpen={setProjetDropdownOpen}
+              placeholder="Saisir ou sélectionner..."
+              onClear={() => setFormData(p => ({ ...p, projet_id: '' }))}
+              dropdownClass="projet-dropdown"
+            />
+            <div className="col-span-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Lieu de Réception</label>
+              <div className="relative">
+                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+                <input
+                  type="text"
+                  name="lieu"
+                  value={formData.lieu}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-[2rem] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20"
+                  placeholder="Ex: MAGASIN CENTRAL SONABEL"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Section Documents et Obs */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-5 bg-slate-50 rounded-[2rem] border border-slate-100 space-y-4">
+            <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 flex items-center gap-2">
+              <Upload size={14} /> Document Numérisé
+            </h3>
+            <div className="relative group">
+              {filePreview ? (
+                <div className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-[2rem]">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-fleet/10 flex items-center justify-center text-fleet">
+                      <FileText size={16} />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-[10px] font-black uppercase truncate max-w-[120px]">
+                        {filePreview.name || (typeof filePreview === 'string' ? filePreview : 'Document')}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={removeFile}
+                    className="p-1.5 text-slate-400 hover:text-rose-500 transition-colors"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ) : (
+                <label className="w-full h-24 border-2 border-dashed border-slate-200 rounded-[2rem] flex flex-col items-center justify-center gap-2 bg-white cursor-pointer hover:border-fleet/40 transition-all group">
+                  <Upload size={20} className="text-slate-300 group-hover:text-fleet transition-colors" />
+                  <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 group-hover:text-fleet transition-colors">Charger le PV</span>
+                  <input type="file" className="hidden" onChange={handleFileChange} accept=".pdf" />
+                </label>
               )}
-            </Stack>
-          </Box>
-        )}
-
-        {errors.fichier && (
-          <Typography variant="caption" color="error" sx={{ mt: 1, display: 'block' }}>
-            {errors.fichier}
-          </Typography>
-        )}
-      </Paper>
-    </Box>
+            </div>
+          </div>
+          <div className="p-5 bg-slate-50 rounded-[2rem] border border-slate-100 space-y-4">
+            <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 flex items-center gap-2">
+              <Info size={14} /> Observations
+            </h3>
+            <textarea
+              name="observations"
+              value={formData.observations}
+              onChange={handleChange}
+              rows={3}
+              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20 resize-none italic"
+              placeholder="Notes complémentaires..."
+            />
+          </div>
+        </div>
+      </div>
+    </FormModal>
   );
-});
-
-PvModal.displayName = 'PvModal';
+};
 
 export default PvModal;

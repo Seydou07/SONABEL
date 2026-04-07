@@ -1,27 +1,20 @@
-// pages/marques/MarqueModal.jsx
 import React, { useState, useEffect } from 'react';
-import {
-  Box,
-  TextField,
-  Divider,
-  Typography,
-  Grid,
-  Paper,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  FormHelperText,
-  Chip
-} from '@mui/material';
-import BrandingWatermarkIcon from '@mui/icons-material/BrandingWatermark';
-import DescriptionIcon from '@mui/icons-material/Description';
-import LanguageIcon from '@mui/icons-material/Language';
-import LinkIcon from '@mui/icons-material/Link';
-import BusinessIcon from '@mui/icons-material/Business';
-import InfoIcon from '@mui/icons-material/Info';
+import FormModal from '../../components/Modals/FormModal';
+import ModernModal from '../../components/ModernModal';
+import { Badge } from '../../components/ui/Badge';
+import { Building2, Globe, Link, CheckCircle, Tag } from 'lucide-react';
 
-const MarqueModal = ({ mode, initialData }) => {
+const InfoRow = ({ label, value, icon: Icon }) => (
+  <div className="flex justify-between items-center py-2 group text-slate-400 group-hover:text-fleet transition-colors">
+    <div className="flex items-center gap-2">
+      {Icon && <Icon size={14} className="text-slate-400" />}
+      <span className="text-[10px] font-black uppercase tracking-widest">{label}</span>
+    </div>
+    <span className="text-sm font-black text-slate-900 uppercase tracking-tighter italic">{value || '—'}</span>
+  </div>
+);
+
+const MarqueModal = ({ open, onClose, initialData, mode, onSave }) => {
   const [formData, setFormData] = useState({
     nom: '',
     description: '',
@@ -33,7 +26,7 @@ const MarqueModal = ({ mode, initialData }) => {
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
-    if (initialData) {
+    if (initialData && mode !== 'add') {
       setFormData({
         nom: initialData.nom || '',
         description: initialData.description || '',
@@ -41,8 +34,17 @@ const MarqueModal = ({ mode, initialData }) => {
         pays_origine: initialData.pays_origine || '',
         statut: initialData.statut || 'active'
       });
+    } else {
+      setFormData({
+        nom: '',
+        description: '',
+        site_web: '',
+        pays_origine: '',
+        statut: 'active'
+      });
     }
-  }, [initialData]);
+    setErrors({});
+  }, [initialData, mode]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -52,264 +54,121 @@ const MarqueModal = ({ mode, initialData }) => {
     }
   };
 
-  const validate = () => {
+  const validateForm = () => {
     const newErrors = {};
-    if (!formData.nom) newErrors.nom = 'Le nom de la marque est requis';
-    
-    if (formData.site_web && !/^https?:\/\/.+/.test(formData.site_web)) {
-      newErrors.site_web = 'URL invalide (doit commencer par http:// ou https://)';
-    }
-
-    return newErrors;
+    if (!formData.nom.trim()) newErrors.nom = 'Le nom de la marque est requis';
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
   };
 
-  const isReadOnly = mode === 'view';
+  const handleSubmit = async () => {
+    if (!validateForm()) return;
+    if (onSave) await onSave(formData);
+    onClose();
+  };
 
-  const statuts = [
-    { value: 'active', label: 'Active', color: '#10b981' },
-    { value: 'inactive', label: 'Inactive', color: '#ef4444' }
-  ];
-
-  // Affichage fiche en mode view
   if (mode === 'view') {
-    const statutInfo = statuts.find(s => s.value === formData.statut);
-
     return (
-      <Box sx={{ mt: 1 }}>
-        {/* En-tête de la fiche */}
-        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f8fafc', borderRadius: 2, border: '1px solid #e2e8f0' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-            <BusinessIcon sx={{ color: '#006400', mr: 2, fontSize: 32 }} />
-            <Box>
-              <Typography variant="h5" sx={{ fontWeight: 600, color: '#1e293b', mb: 0.5 }}>
-                {formData.nom || 'Marque sans nom'}
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Chip
-                  label={statutInfo ? statutInfo.label : 'Inconnu'}
-                  size="small"
-                  sx={{
-                    bgcolor: `${statutInfo ? statutInfo.color : '#999'}20`,
-                    color: statutInfo ? statutInfo.color : '#999',
-                    fontWeight: 500,
-                    fontSize: '0.75rem'
-                  }}
-                />
-                {formData.pays_origine && (
-                  <Typography variant="body2" color="text.secondary">
-                    📍 {formData.pays_origine}
-                  </Typography>
-                )}
-              </Box>
-            </Box>
-          </Box>
-        </Paper>
+      <ModernModal
+        open={open}
+        onClose={onClose}
+        title="Détails de la Marque"
+        icon={Tag}
+        maxWidth="xl"
+      >
+        <div className="space-y-6">
+          <div className="p-6 bg-white rounded-[2rem] border border-slate-100 shadow-sm flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-fleet">
+                <Building2 size={24} />
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-slate-900 uppercase tracking-wide italic">{formData.nom}</h3>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{formData.pays_origine || 'Origine non définie'}</p>
+              </div>
+            </div>
+            <Badge variant={formData.statut === 'active' ? 'status_success' : 'status_danger'}>
+              {formData.statut?.toUpperCase()}
+            </Badge>
+          </div>
 
-        {/* Section Description */}
-        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-            <DescriptionIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
-              Description
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 2 }} />
-          <Typography variant="body1" sx={{ lineHeight: 1.6 }}>
-            {formData.description || 'Aucune description disponible'}
-          </Typography>
-        </Paper>
-
-        {/* Section Informations techniques */}
-        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-            <InfoIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
-              Informations techniques
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 2 }} />
-          <Grid container spacing={3}>
-            <Grid item xs={12} md={6}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Site web
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                <LinkIcon sx={{ color: '#999', mr: 1, fontSize: 18 }} />
-                {formData.site_web ? (
-                  <Typography variant="body1" sx={{ wordBreak: 'break-all' }}>
-                    {formData.site_web}
-                  </Typography>
-                ) : (
-                  <Typography variant="body1" color="text.secondary" sx={{ fontStyle: 'italic' }}>
-                    Non spécifié
-                  </Typography>
-                )}
-              </Box>
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Pays d'origine
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                <LanguageIcon sx={{ color: '#999', mr: 1, fontSize: 18 }} />
-                {formData.pays_origine ? (
-                  <Typography variant="body1">
-                    {formData.pays_origine}
-                  </Typography>
-                ) : (
-                  <Typography variant="body1" color="text.secondary" sx={{ fontStyle: 'italic' }}>
-                    Non spécifié
-                  </Typography>
-                )}
-              </Box>
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Statut
-              </Typography>
-              <Chip
-                label={statutInfo ? statutInfo.label : 'Inconnu'}
-                size="small"
-                sx={{
-                  bgcolor: `${statutInfo ? statutInfo.color : '#999'}20`,
-                  color: statutInfo ? statutInfo.color : '#999',
-                  fontWeight: 500
-                }}
-              />
-            </Grid>
-          </Grid>
-        </Paper>
-
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center', fontStyle: 'italic' }}>
-          Fiche en lecture seule
-        </Typography>
-      </Box>
+          <div className="p-6 bg-white rounded-[2rem] border border-slate-100 shadow-sm">
+            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-4 flex items-center gap-2">
+              <div className="w-1 h-3 bg-fleet rounded-full" /> Informations
+            </h4>
+            <div className="divide-y divide-slate-50">
+              <InfoRow label="Site Web" value={formData.site_web} icon={Globe} />
+              <InfoRow label="Pays" value={formData.pays_origine} icon={Globe} />
+            </div>
+            {formData.description && (
+              <div className="mt-4 pt-4 border-t border-slate-50">
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Description</p>
+                <p className="text-sm font-medium text-slate-700 leading-relaxed italic">{formData.description}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </ModernModal>
     );
   }
 
   return (
-    <Box>
-      {/* Section 1 - Informations principales */}
-      <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <BrandingWatermarkIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Informations principales
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 3 }} />
-        
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={8}>
-            <TextField
-              fullWidth
-              label="Nom de la marque *"
-              name="nom"
-              value={formData.nom}
-              onChange={handleChange}
-              error={!!errors.nom}
-              helperText={errors.nom}
-              disabled={isReadOnly}
-              required
-              size="small"
-            />
-          </Grid>
-          <Grid item xs={12} md={4}>
-            <FormControl fullWidth size="small">
-              <InputLabel>Statut</InputLabel>
-              <Select
-                name="statut"
-                value={formData.statut}
-                onChange={handleChange}
-                label="Statut"
-                disabled={isReadOnly}
-              >
-                {statuts.map((s) => (
-                  <MenuItem key={s.value} value={s.value}>{s.label}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Grid>
-        </Grid>
-      </Paper>
-
-      {/* Section 2 - Description */}
-      <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <DescriptionIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Description
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 3 }} />
-        
-        <Grid container spacing={2}>
-          <Grid item xs={12}>
-            <TextField
-              fullWidth
-              label="Description"
-              name="description"
-              value={formData.description}
-              onChange={handleChange}
-              disabled={isReadOnly}
-              size="small"
-              multiline
-              rows={3}
-              placeholder="Description de la marque..."
-            />
-          </Grid>
-        </Grid>
-      </Paper>
-
-      {/* Section 3 - Informations complémentaires */}
-      <Paper elevation={0} sx={{ p: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <LanguageIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Informations complémentaires
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 3 }} />
-        
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Site web"
-              name="site_web"
-              value={formData.site_web}
-              onChange={handleChange}
-              error={!!errors.site_web}
-              helperText={errors.site_web}
-              disabled={isReadOnly}
-              size="small"
-              placeholder="https://www.example.com"
-              InputProps={{
-                startAdornment: <LinkIcon sx={{ color: '#999', mr: 1, fontSize: 18 }} />
-              }}
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Pays d'origine"
-              name="pays_origine"
-              value={formData.pays_origine}
-              onChange={handleChange}
-              disabled={isReadOnly}
-              size="small"
-              placeholder="Ex: France, Chine, USA..."
-            />
-          </Grid>
-        </Grid>
-      </Paper>
-
-      {mode === 'view' && (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center' }}>
-          Mode consultation - Les informations ne peuvent pas être modifiées
-        </Typography>
-      )}
-    </Box>
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={mode === 'add' ? 'Ajouter une Marque' : 'Modifier la Marque'}
+      onSubmit={handleSubmit}
+      icon={Tag}
+      maxWidth="lg"
+    >
+      <div className="space-y-4">
+        <div>
+          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Nom *</label>
+          <input
+            type="text"
+            name="nom"
+            value={formData.nom}
+            onChange={handleChange}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20"
+            placeholder="Ex: DELL, HP, CISCO"
+          />
+          {errors.nom && <p className="text-red-500 text-[10px] font-bold mt-1">{errors.nom}</p>}
+        </div>
+        <div>
+          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Pays d'origine</label>
+          <input
+            type="text"
+            name="pays_origine"
+            value={formData.pays_origine}
+            onChange={handleChange}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20"
+            placeholder="Ex: USA, France"
+          />
+        </div>
+        <div>
+          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Site Web</label>
+          <input
+            type="text"
+            name="site_web"
+            value={formData.site_web}
+            onChange={handleChange}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20"
+            placeholder="https://example.com"
+          />
+        </div>
+        <div>
+          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Description</label>
+          <textarea
+            name="description"
+            value={formData.description}
+            onChange={handleChange}
+            rows={3}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-sm font-bold resize-none focus:outline-none focus:ring-2 focus:ring-fleet/20"
+            placeholder="Description optionnelle..."
+          />
+        </div>
+      </div>
+    </FormModal>
   );
 };
 

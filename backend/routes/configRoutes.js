@@ -28,7 +28,7 @@ router.put(
 );
 router.delete(
   '/fonctions/:id',
-  ...(isProd ? [protect, admin] : []),
+  protect, admin,
   fonctionController.delete
 );
 
@@ -47,7 +47,7 @@ router.put(
 );
 router.delete(
   '/marques/:id',
-  ...(isProd ? [protect, admin] : []),
+  protect, admin,
   marqueController.delete
 );
 
@@ -66,7 +66,7 @@ router.put(
 );
 router.delete(
   '/types-materiel/:id',
-  ...(isProd ? [protect, admin] : []),
+  protect, admin,
   typeMaterielController.delete
 );
 
@@ -85,7 +85,7 @@ router.put(
 );
 router.delete(
   '/localisations/:id',
-  ...(isProd ? [protect, admin] : []),
+  protect, admin,
   localisationController.delete
 );
 
@@ -104,7 +104,7 @@ router.put(
 );
 router.delete(
   '/etats-materiel/:id',
-  ...(isProd ? [protect, admin] : []),
+  protect, admin,
   etatMaterielController.delete
 );
 

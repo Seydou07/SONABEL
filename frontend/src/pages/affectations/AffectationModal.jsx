@@ -1,603 +1,430 @@
-// pages/affectations/AffectationModal.jsx
 import React, { useState, useEffect } from 'react';
-import {
-  Box,
-  TextField,
-  MenuItem,
-  FormControl,
-  InputLabel,
-  Select,
-  FormHelperText,
-  Divider,
-  Typography,
-  Grid,
-  Paper,
-  Autocomplete,
-  Button,
-  Chip,
-  IconButton,
-  Tooltip
-} from '@mui/material';
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
-import PersonIcon from '@mui/icons-material/Person';
-import ComputerIcon from '@mui/icons-material/Computer';
-import DateRangeIcon from '@mui/icons-material/DateRange';
-import CommentIcon from '@mui/icons-material/Comment';
-import DescriptionIcon from '@mui/icons-material/Description';
-import DownloadIcon from '@mui/icons-material/Download';
-import VisibilityIcon from '@mui/icons-material/Visibility';
-import UploadFileIcon from '@mui/icons-material/UploadFile';
-import WorkIcon from '@mui/icons-material/Work';
+import * as Dialog from '@radix-ui/react-dialog';
+import { 
+  ArrowRightLeft, 
+  User, 
+  Computer, 
+  Briefcase, 
+  Settings, 
+  AlertCircle,
+  X,
+  MessageSquare
+} from 'lucide-react';
+import { cn } from '../../utils/cn';
 
-const AffectationModal = ({ mode, initialData, agents, materiels, projets }) => {
+const AffectationModal = ({ open, onClose, mode, initialData, agents, materiels, projets, onSave }) => {
   const [formData, setFormData] = useState({
     agent_id: '',
     materiel_id: '',
     projet_id: '',
     date_affectation: new Date().toISOString().split('T')[0],
     date_retour: '',
-    commentaire: '',
-    statut: 'en_cours',
-    pv_reception: null
+    commentaire: ''
   });
 
   const [errors, setErrors] = useState({});
-  const [selectedAgent, setSelectedAgent] = useState(null);
-  const [selectedMateriel, setSelectedMateriel] = useState(null);
-  const [selectedProjet, setSelectedProjet] = useState(null);
-  const [filteredMateriels, setFilteredMateriels] = useState([]);
-
-  // Logique de filtrage des matériels par service
-  useEffect(() => {
-    if (selectedAgent?.service && materiels) {
-      const filtered = materiels.filter(m => m.service === selectedAgent.service && (m.etat_id === 1 || m.etat_id === "1" || initialData?.materiel_id === m.id));
-      setFilteredMateriels(filtered);
-    } else {
-      setFilteredMateriels(materiels || []);
-    }
-  }, [selectedAgent, materiels, initialData]);
+  
+  // Search states
+  const [agentSearchTerm, setAgentSearchTerm] = useState('');
+  const [materielSearchTerm, setMaterielSearchTerm] = useState('');
+  const [projetSearchTerm, setProjetSearchTerm] = useState('');
+  
+  // Dropdown visibility
+  const [agentDropdownOpen, setAgentDropdownOpen] = useState(false);
+  const [materielDropdownOpen, setMaterielDropdownOpen] = useState(false);
+  const [projetDropdownOpen, setProjetDropdownOpen] = useState(false);
 
   useEffect(() => {
-    if (initialData) {
+    if (initialData && mode !== 'add') {
       setFormData({
         agent_id: initialData.agent_id || '',
         materiel_id: initialData.materiel_id || '',
-        date_affectation: initialData.date_affectation || new Date().toISOString().split('T')[0],
-        date_retour: initialData.date_retour || '',
-        commentaire: initialData.commentaire || '',
-        statut: initialData.statut || 'en_cours',
-        pv_reception: initialData.pv_reception || null,
-        projet_id: initialData.projet_id || ''
+        projet_id: initialData.projet_id || '',
+        date_affectation: initialData.date_affectation ? initialData.date_affectation.split('T')[0] : new Date().toISOString().split('T')[0],
+        date_retour: initialData.date_retour ? initialData.date_retour.split('T')[0] : '',
+        commentaire: initialData.commentaire || ''
       });
-
-      // Trouver l'agent et le matériel sélectionnés pour l'autocomplete
-      if (initialData.agent_id && agents) {
-        const agent = agents.find(a => a.id === initialData.agent_id);
-        setSelectedAgent(agent || null);
-      }
-      if (initialData.materiel_id && materiels) {
-        const materiel = materiels.find(m => m.id === initialData.materiel_id);
-        setSelectedMateriel(materiel || null);
-      }
-      if (initialData.projet_id && projets) {
-        const projet = projets.find(p => p.id === initialData.projet_id);
-        setSelectedProjet(projet || null);
-      }
+    } else {
+      setFormData({
+        agent_id: initialData?.agent_id || '',
+        materiel_id: initialData?.materiel_id || '',
+        projet_id: initialData?.projet_id || '',
+        date_affectation: new Date().toISOString().split('T')[0],
+        date_retour: '',
+        commentaire: ''
+      });
     }
-  }, [initialData, agents, materiels]);
+  }, [initialData, mode, open]);
+
+  // Click outside to close dropdowns
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (!event.target.closest('.agent-dropdown')) setAgentDropdownOpen(false);
+      if (!event.target.closest('.materiel-dropdown')) setMaterielDropdownOpen(false);
+      if (!event.target.closest('.projet-dropdown')) setProjetDropdownOpen(false);
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: '' }));
-    }
+    if (errors[name]) setErrors(prev => ({ ...prev, [name]: '' }));
   };
 
-  const handleFileChange = (event) => {
-    const file = event.target.files[0];
-    if (file && file.type === 'application/pdf') {
-      setFormData(prev => ({ ...prev, pv_reception: file }));
-    } else if (file) {
-      alert('Veuillez sélectionner un fichier PDF');
+  const validateForm = () => {
+    const newErrors = {};
+    const filledCount = [formData.agent_id, formData.materiel_id, formData.projet_id].filter(Boolean).length;
+    
+    if (filledCount < 2) {
+      newErrors.general = 'Sélectionnez au moins deux éléments (ex: Matériel + Projet, ou Agent + Projet).';
     }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
   };
 
-  const isReadOnly = mode === 'view';
+  const handleSubmit = async () => {
+    if (!validateForm()) return;
+    if (onSave) {
+      await onSave(formData);
+    }
+    onClose();
+  };
 
-  // Options de statut
-  const statuts = [
-    { value: 'en_cours', label: 'En cours', color: '#3b82f6' },
-    { value: 'termine', label: 'Terminé', color: '#10b981' },
-    { value: 'annule', label: 'Annulé', color: '#ef4444' }
-  ];
+  // --- Dynamic Filtering ---
+  
+  // 1. Identify selected contexts
+  const selectedAgent = agents?.find(a => String(a.id) === String(formData.agent_id));
+  const selectedProjet = projets?.find(p => String(p.id) === String(formData.projet_id));
+  
+  // 2. Filter rules
+  
+  // Agents : no specific filter, just full list.
+  const filteredAgents = (agents || []).filter(agent => {
+    const display = `${agent.nom} ${agent.prenom} - ${agent.service}`;
+    return display.toLowerCase().includes(agentSearchTerm.toLowerCase());
+  });
 
-  // Affichage "fiche" claire en mode view
-  if (mode === 'view') {
-    const agent = agents?.find(a => a.id === formData.agent_id);
-    const materiel = materiels?.find(m => m.id === formData.materiel_id);
-    const statutInfo = statuts.find(s => s.value === formData.statut);
+  // Projets : Must be 'en_cours'. If Agent is selected, restrict to Agent's service (or "Direction" etc depending on business logic).
+  const filteredProjets = (projets || []).filter(projet => {
+    const active = projet.statut === 'en_cours' || projet.statut === 'EN COURS';
+    let svcMatch = true;
+    if (selectedAgent && selectedAgent.service && projet.service) {
+      // Optional: you can restrict completely by 'projet.service === selectedAgent.service'
+      svcMatch = projet.service.toLowerCase() === selectedAgent.service.toLowerCase() || projet.service.toLowerCase() === 'all';
+    }
+    return active && svcMatch && (projet.nom || '').toLowerCase().includes(projetSearchTerm.toLowerCase());
+  });
 
-    return (
-      <Box sx={{ mt: 1 }}>
-        {/* En-tête de la fiche */}
-        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f8fafc', borderRadius: 2, border: '1px solid #e2e8f0' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-            <SwapHorizIcon sx={{ color: '#006400', mr: 2, fontSize: 32 }} />
-            <Box>
-              <Typography variant="h5" sx={{ fontWeight: 600, color: '#1e293b', mb: 0.5 }}>
-                Affectation #{initialData?.id || 'Nouvelle'}
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Chip
-                  label={statutInfo ? statutInfo.label : 'Inconnu'}
-                  size="small"
-                  sx={{
-                    bgcolor: `${statutInfo ? statutInfo.color : '#999'}20`,
-                    color: statutInfo ? statutInfo.color : '#999',
-                    fontWeight: 500,
-                    fontSize: '0.75rem'
-                  }}
-                />
-                <Typography variant="body2" color="text.secondary">
-                  {formData.date_affectation || 'Date non spécifiée'}
-                </Typography>
-              </Box>
-            </Box>
-          </Box>
-        </Paper>
+  // Materiels : Must be available (no active affectations). If Agent is selected, restrict to agent's service.
+  const filteredMateriels = (materiels || []).filter(mat => {
+    // Check available status : assuming if it has any 'Affectations', it is not available.
+    // The previous implementation used `mat.Affectations?.length > 0` meaning it's "Affecté".
+    const isAvailable = !(mat.Affectations?.length > 0 || mat.affectations?.length > 0);
+    
+    let svcMatch = true;
+    const targetService = selectedAgent?.service || selectedProjet?.service;
+    if (targetService && mat.service) {
+      svcMatch = mat.service.toLowerCase() === targetService.toLowerCase() || mat.service.toLowerCase() === 'all';
+    }
+    
+    const searchMatch = `${mat.libelle} ${mat.numero_serie}`.toLowerCase().includes(materielSearchTerm.toLowerCase());
+    
+    // In edit mode 'view' or 'edit', we might show the currently assigned material even if it's "not available"
+    const isCurrentlyAssignedHere = String(initialData?.materiel_id) === String(mat.id);
+    
+    return (isAvailable || isCurrentlyAssignedHere) && svcMatch && searchMatch;
+  });
 
-        {/* Section Affectation */}
-        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-            <SwapHorizIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
-              Détails de l'affectation
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 2 }} />
-          <Grid container spacing={3}>
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Agent
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                <PersonIcon sx={{ color: '#999', mr: 1, fontSize: 18 }} />
-                <Typography variant="body1">
-                  {agent ? `${agent.nom} ${agent.prenom} (${agent.matricule})` : '—'}
-                </Typography>
-              </Box>
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Matériel
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                <ComputerIcon sx={{ color: '#999', mr: 1, fontSize: 18 }} />
-                <Typography variant="body1">
-                  {materiel ? `${materiel.libelle} (${materiel.numero_serie})` : '—'}
-                </Typography>
-              </Box>
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Projet (via l'agent)
-              </Typography>
-              <Typography variant="body1">
-                {agent?.projet?.nom || 'Aucun projet affecté à cet agent'}
-              </Typography>
-            </Grid>
-          </Grid>
-        </Paper>
-
-        {/* Section Période */}
-        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-            <DateRangeIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
-              Période
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 2 }} />
-          <Grid container spacing={3}>
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Date d'affectation
-              </Typography>
-              <Typography variant="body1">
-                {formData.date_affectation || '—'}
-              </Typography>
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Date de retour
-              </Typography>
-              <Typography variant="body1">
-                {formData.date_retour || '—'}
-              </Typography>
-            </Grid>
-          </Grid>
-        </Paper>
-
-        {/* Section Informations complémentaires */}
-        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-            <CommentIcon sx={{ color: '#006400', mr: 1 }} />
-            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
-              Informations complémentaires
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 2 }} />
-          <Grid container spacing={3}>
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Statut
-              </Typography>
-              <Chip
-                label={statutInfo ? statutInfo.label : '—'}
-                size="small"
-                sx={{
-                  bgcolor: `${statutInfo ? statutInfo.color : '#999'}20`,
-                  color: statutInfo ? statutInfo.color : '#999',
-                  fontWeight: 500
-                }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="body2" color="text.secondary">
-                Matricule
-              </Typography>
-              <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                {initialData.Agent?.matricule || '—'}
-              </Typography>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="body2" color="text.secondary">
-                Service
-              </Typography>
-              <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                {initialData.Agent?.service || '—'}
-              </Typography>
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Commentaire
-              </Typography>
-              <Typography variant="body1" sx={{ lineHeight: 1.6 }}>
-                {formData.commentaire || 'Aucun commentaire'}
-              </Typography>
-            </Grid>
-          </Grid>
-        </Paper>
-
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center', fontStyle: 'italic' }}>
-          Fiche en lecture seule
-        </Typography>
-      </Box>
-    );
-  }
+  // Labels for CustomSelect
+  const getAgentLabel = (id) => {
+    const item = agents?.find(m => String(m.id) === String(id));
+    return item ? `${item.nom} ${item.prenom} (${item.service})` : '';
+  };
+  const getMaterielLabel = (id) => {
+    const item = materiels?.find(m => String(m.id) === String(id));
+    return item ? `${item.libelle} - ${item.numero_serie}` : '';
+  };
+  const getProjetLabel = (id) => {
+    const item = projets?.find(m => String(m.id) === String(id));
+    return item ? `${item.nom} (${item.service})` : '';
+  };
 
   return (
-    <Box>
-      {/* Section 1 - Agent et Matériel */}
-      <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <SwapHorizIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Affectation
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 3 }} />
+    <Dialog.Root open={open} onOpenChange={onClose}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 bg-slate-950/20 backdrop-blur-sm z-[99999]" />
+        <style jsx>{`
+          .agent-dropdown .absolute,
+          .materiel-dropdown .absolute,
+          .projet-dropdown .absolute {
+            z-index: 100001 !important;
+          }
+        `}</style>
+        <Dialog.Content className="fixed top-1/2 left-[calc(50%+144px)] transform -translate-x-1/2 -translate-y-1/2 max-w-4xl w-[90%] md:w-full bg-white dark:bg-slate-950 rounded-[2.5rem] shadow-2xl overflow-hidden z-[100000] flex flex-col max-h-[90vh] border border-slate-100 dark:border-slate-800">
+          
+          {/* Header */}
+          <div className="bg-fleet h-14 px-8 text-white flex justify-between items-center shrink-0">
+            <Dialog.Title className="text-xl font-black tracking-tighter flex items-center gap-3 uppercase italic">
+              <ArrowRightLeft className="w-6 h-6" />
+              {mode === 'add' ? 'Nouvelle Affectation' : 'Modifier Affectation'}
+            </Dialog.Title>
+            <button onClick={onClose} className="p-1 hover:bg-white/20 rounded-lg transition-colors">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
 
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Autocomplete
-              fullWidth
-              options={agents || []}
-              getOptionLabel={(option) => option ? `${option.nom} ${option.prenom} (${option.matricule})` : ''}
-              value={selectedAgent}
-              onChange={(event, newValue) => {
-                setSelectedAgent(newValue);
-                setFormData(prev => ({ ...prev, agent_id: newValue?.id || '' }));
-                if (errors.agent_id) setErrors(prev => ({ ...prev, agent_id: '' }));
-              }}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Agent *"
-                  placeholder="Rechercher un agent..."
-                  error={!!errors.agent_id}
-                  helperText={errors.agent_id}
-                  required
-                  fullWidth
-                  size="small"
-                  sx={{ '& .MuiOutlinedInput-root': { minWidth: '400px' } }}
-                />
-              )}
-              renderOption={(props, option) => {
-                const { key, ...otherProps } = props;
-                return (
-                  <li key={key} {...otherProps} style={{ padding: '12px 16px' }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                      <PersonIcon sx={{ fontSize: 20, color: '#006400' }} />
-                      <Box>
-                        <Typography variant="body1">{option.nom} {option.prenom}</Typography>
-                        <Typography variant="caption" color="text.secondary">Matricule: {option.matricule}</Typography>
-                      </Box>
-                    </Box>
-                  </li>
-                );
-              }}
-              ListboxProps={{
-                style: {
-                  maxHeight: '400px',
-                  minWidth: '400px'
-                }
-              }}
-              disabled={isReadOnly}
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Autocomplete
-              fullWidth
-              options={filteredMateriels}
-              getOptionLabel={(option) => option ? `${option.libelle} (${option.numero_serie})` : ''}
-              value={selectedMateriel}
-              onChange={(event, newValue) => {
-                setSelectedMateriel(newValue);
-                setFormData(prev => ({ ...prev, materiel_id: newValue?.id || '' }));
-                if (errors.materiel_id) setErrors(prev => ({ ...prev, materiel_id: '' }));
-              }}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Matériel *"
-                  placeholder="Rechercher un matériel..."
-                  error={!!errors.materiel_id}
-                  helperText={errors.materiel_id}
-                  required
-                  fullWidth
-                  size="small"
-                  sx={{ '& .MuiOutlinedInput-root': { minWidth: '400px' } }}
-                />
-              )}
-              renderOption={(props, option) => {
-                const { key, ...otherProps } = props;
-                return (
-                  <li key={key} {...otherProps} style={{ padding: '12px 16px' }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                      <ComputerIcon sx={{ fontSize: 20, color: '#006400' }} />
-                      <Box>
-                        <Typography variant="body1">{option.libelle}</Typography>
-                        <Typography variant="caption" color="text.secondary">Série: {option.numero_serie}</Typography>
-                      </Box>
-                    </Box>
-                  </li>
-                );
-              }}
-              ListboxProps={{
-                style: {
-                  maxHeight: '400px',
-                  minWidth: '400px'
-                }
-              }}
-              disabled={isReadOnly}
-            />
-          </Grid>
-        </Grid>
-      </Paper>
-
-      {/* Section 2 - Projet (info via l'agent) */}
-      <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <WorkIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Projet (via l'agent)
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 3 }} />
-
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12 }}>
-            <Box sx={{ p: 2, bgcolor: '#f8fafc', borderRadius: 1, border: '1px solid #e2e8f0' }}>
-              <Autocomplete
-                fullWidth
-                options={projets || []}
-                getOptionLabel={(option) => option.nom || ''}
-                value={selectedProjet}
-                onChange={(event, newValue) => {
-                  setSelectedProjet(newValue);
-                  setFormData(prev => ({ ...prev, projet_id: newValue?.id || '' }));
-                }}
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label="Projet"
-                    placeholder="Choisir un projet..."
-                    size="small"
-                    fullWidth
+          {/* Body */}
+          <div className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-6">
+            
+            {errors.general && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-600 p-4 rounded-2xl flex items-start gap-3">
+                <AlertCircle className="shrink-0 w-5 h-5 mt-0.5" />
+                <p className="text-sm font-bold">{errors.general}</p>
+              </div>
+            )}
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Left Column: Entities */}
+              <div className="space-y-6">
+                
+                <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-100 dark:border-slate-800 p-6 shadow-sm">
+                  <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6 flex items-center gap-2">
+                    <User size={14} className="text-fleet" /> Lier un Agent
+                  </h3>
+                  <CustomSelect
+                    label="Agent Responsable (Optionnel si Projet)"
+                    value={getAgentLabel(formData.agent_id)}
+                    onChange={(value) => setFormData(prev => ({ ...prev, agent_id: value }))}
+                    options={filteredAgents}
+                    searchTerm={agentSearchTerm}
+                    setSearchTerm={setAgentSearchTerm}
+                    isOpen={agentDropdownOpen}
+                    setIsOpen={setAgentDropdownOpen}
+                    placeholder="Aucun agent..."
+                    dropdownClass="agent-dropdown"
+                    renderOption={(opt) => `${opt.nom} ${opt.prenom} - ${opt.service || ''}`}
                   />
-                )}
-                disabled={isReadOnly}
-              />
-              <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-                {selectedAgent?.projet?.nom ? `Projet par défaut de l'agent : ${selectedAgent.projet.nom}` : "L'agent n'a pas de projet par défaut."}
-              </Typography>
-            </Box>
-          </Grid>
-        </Grid>
-      </Paper>
+                </div>
 
-      {/* Section 3 - Dates */}
-      <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <DateRangeIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Période
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 3 }} />
+                <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-100 dark:border-slate-800 p-6 shadow-sm">
+                  <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6 flex items-center gap-2">
+                    <Briefcase size={14} className="text-indigo-500" /> Assigner à un Projet
+                  </h3>
+                  <CustomSelect
+                    label="Projet de rattachement (Optionnel si Agent)"
+                    value={getProjetLabel(formData.projet_id)}
+                    onChange={(value) => setFormData(prev => ({ ...prev, projet_id: value }))}
+                    options={filteredProjets}
+                    searchTerm={projetSearchTerm}
+                    setSearchTerm={setProjetSearchTerm}
+                    isOpen={projetDropdownOpen}
+                    setIsOpen={setProjetDropdownOpen}
+                    placeholder="Aucun projet..."
+                    dropdownClass="projet-dropdown"
+                    renderOption={(opt) => `${opt.nom} (${opt.service || 'Global'})`}
+                  />
+                  {formData.projet_id && selectedProjet && (
+                    <div className="mt-4 p-4 rounded-xl bg-indigo-50/50 border border-indigo-100/50">
+                      <div className="flex justify-between items-center mb-2">
+                        <span className="text-[9px] font-black uppercase tracking-widest text-indigo-400">Date début</span>
+                        <span className="text-xs font-bold text-slate-700">{selectedProjet.date_debut ? new Date(selectedProjet.date_debut).toLocaleDateString('fr-FR') : 'Non définie'}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-[9px] font-black uppercase tracking-widest text-indigo-400">Date fin prévue</span>
+                        <span className="text-xs font-bold text-slate-700">{selectedProjet.date_fin ? new Date(selectedProjet.date_fin).toLocaleDateString('fr-FR') : 'Non définie'}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                
+              </div>
 
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-              name="date_affectation"
-              label="Date d'affectation"
-              type="date"
-              value={formData.date_affectation}
-              onChange={handleChange}
-              error={!!errors.date_affectation}
-              helperText={errors.date_affectation}
-              InputLabelProps={{ shrink: true }}
-              fullWidth
-              size="small"
-              disabled={isReadOnly}
-              sx={{ '& .MuiOutlinedInput-root': { minWidth: '400px' } }}
-            />
-          </Grid>
+              {/* Right Column: Materiel & Details */}
+              <div className="space-y-6">
+                
+                <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-100 dark:border-slate-800 p-6 shadow-sm">
+                  <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6 flex items-center gap-2">
+                    <Computer size={14} className="text-emerald-500" /> Sortir un Matériel
+                  </h3>
+                  <CustomSelect
+                    label="Équipement (Optionnel)"
+                    value={getMaterielLabel(formData.materiel_id)}
+                    onChange={(value) => setFormData(prev => ({ ...prev, materiel_id: value }))}
+                    options={filteredMateriels}
+                    searchTerm={materielSearchTerm}
+                    setSearchTerm={setMaterielSearchTerm}
+                    isOpen={materielDropdownOpen}
+                    setIsOpen={setMaterielDropdownOpen}
+                    placeholder="Aucun matériel..."
+                    dropdownClass="materiel-dropdown"
+                    renderOption={(opt) => `${opt.libelle} - ${opt.numero_serie}`}
+                  />
+                  {filteredMateriels.length === 0 && !formData.materiel_id && (
+                    <p className="text-[10px] text-rose-500 font-bold italic mt-2">
+                      Aucun matériel disponible pour le service sélectionné.
+                    </p>
+                  )}
+                </div>
 
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-              name="date_retour"
-              label="Date de retour"
-              type="date"
-              value={formData.date_retour}
-              onChange={handleChange}
-              InputLabelProps={{ shrink: true }}
-              fullWidth
-              size="small"
-              disabled={isReadOnly}
-              sx={{ '& .MuiOutlinedInput-root': { minWidth: '400px' } }}
-            />
-          </Grid>
-        </Grid>
-      </Paper>
+                <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-100 dark:border-slate-800 p-6 shadow-sm">
+                  <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6 flex items-center gap-2">
+                    <Settings size={14} className="text-slate-400" /> Informations complémetaires
+                  </h3>
+                  
+                  <div className="space-y-4">
+                    <div>
+                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">
+                        Date d'affectation *
+                      </label>
+                      <input
+                        type="date"
+                        name="date_affectation"
+                        value={formData.date_affectation}
+                        onChange={handleChange}
+                        className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20"
+                      />
+                    </div>
+                    {formData.materiel_id && (
+                      <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">
+                          Date de retour prévue (Optionnelle)
+                        </label>
+                        <input
+                          type="date"
+                          name="date_retour"
+                          value={formData.date_retour}
+                          onChange={handleChange}
+                          className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20"
+                        />
+                      </div>
+                    )}
+                    
+                    <div>
+                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block flex items-center gap-2">
+                        <MessageSquare size={12} /> Commentaire
+                      </label>
+                      <textarea
+                        name="commentaire"
+                        value={formData.commentaire}
+                        onChange={handleChange}
+                        rows={3}
+                        className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20 resize-none"
+                        placeholder="Précisions sur cette affectation..."
+                      />
+                    </div>
+                  </div>
+                </div>
 
-      {/* Section 4 - Commentaire */}
-      <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <CommentIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Informations complémentaires
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 3 }} />
+              </div>
+            </div>
 
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <FormControl fullWidth size="small">
-              <InputLabel>Statut</InputLabel>
-              <Select
-                name="statut"
-                value={formData.statut}
-                onChange={handleChange}
-                label="Statut"
-                disabled={isReadOnly}
-                sx={{ minWidth: '400px' }}
+          </div>
+
+          {/* Footer */}
+          <div className="shrink-0 p-4 bg-white border-t border-slate-100 dark:border-slate-800 flex items-center justify-end px-6">
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={onClose}
+                className="h-10 px-6 rounded-xl font-black uppercase tracking-[0.1em] text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors text-xs border border-transparent hover:border-slate-200"
               >
-                {statuts.map(statut => (
-                  <MenuItem key={statut.value} value={statut.value}>
-                    {statut.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-              name="commentaire"
-              label="Commentaire"
-              multiline
-              rows={2}
-              value={formData.commentaire}
-              onChange={handleChange}
-              fullWidth
-              size="small"
-              disabled={isReadOnly}
-            />
-          </Grid>
-        </Grid>
-      </Paper>
-
-      {/* Section 5 - PV de réception */}
-      <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <DescriptionIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            PV de réception
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 3 }} />
-
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12 }}>
-            <Box>
-              <input
-                type="file"
-                id="pv_reception"
-                accept=".pdf"
-                onChange={handleFileChange}
-                style={{ display: 'none' }}
-              />
-              <label htmlFor="pv_reception">
-                <Button
-                  variant="outlined"
-                  size="small"
-                  component="span"
-                  startIcon={<UploadFileIcon />}
-                  sx={{
-                    borderColor: '#006400',
-                    color: '#006400',
-                    mb: 1,
-                    '&:hover': {
-                      borderColor: '#005000',
-                      bgcolor: '#00640010'
-                    }
-                  }}
-                >
-                  {formData.pv_reception ? 'Changer le PV' : 'Télécharger le PV'}
-                </Button>
-              </label>
-
-              {formData.pv_reception && (
-                <Box sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 2,
-                  p: 1.5,
-                  bgcolor: '#f0fdf4',
-                  borderRadius: 1,
-                  border: '1px solid #86efac'
-                }}>
-                  <DescriptionIcon sx={{ color: '#16a34a', fontSize: 24 }} />
-                  <Box sx={{ flex: 1 }}>
-                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                      {formData.pv_reception instanceof File ? formData.pv_reception.name : 'Document PDF'}
-                    </Typography>
-                  </Box>
-                  <Button
-                    variant="text"
-                    size="small"
-                    onClick={() => setFormData(prev => ({ ...prev, pv_reception: null }))}
-                    sx={{ color: '#dc2626' }}
-                  >
-                    Supprimer
-                  </Button>
-                </Box>
-              )}
-            </Box>
-          </Grid>
-        </Grid>
-      </Paper>
-
-      {/* Hidden inputs to ensure FormData captures agent_id and materiel_id */}
-      <input type="hidden" name="agent_id" value={formData.agent_id} />
-      <input type="hidden" name="materiel_id" value={formData.materiel_id} />
-      <input type="hidden" name="projet_id" value={formData.projet_id} />
-    </Box>
+                Annuler
+              </button>
+              <button
+                onClick={handleSubmit}
+                className="h-10 px-8 rounded-xl bg-fleet hover:bg-fleet-dark text-white font-black uppercase tracking-[0.1em] transition-all shadow-lg shadow-fleet/20 text-xs"
+              >
+                Enregistrer Affectation
+              </button>
+            </div>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };
+
+// Custom Select Component for cleaner drop-downs inside React Portals
+const CustomSelect = ({ label, value, onChange, options, searchTerm, setSearchTerm, isOpen, setIsOpen, placeholder, dropdownClass, renderOption }) => (
+  <div className={`relative ${dropdownClass}`}>
+    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block">
+      {label}
+    </label>
+    <div className="relative">
+      <div className="relative group">
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setSearchTerm(e.target.value);
+            if (!isOpen) setIsOpen(true);
+          }}
+          onFocus={() => setIsOpen(true)}
+          placeholder={placeholder}
+          className="w-full pl-4 pr-10 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20 text-left transition-all italic uppercase truncate"
+        />
+        <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          {value && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange('');
+                setSearchTerm('');
+              }}
+              className="p-1 text-slate-300 hover:text-rose-500 transition-colors bg-white rounded-full shadow-sm border border-slate-100"
+            >
+              <X size={12} strokeWidth={3} />
+            </button>
+          )}
+        </div>
+      </div>
+      
+      {isOpen && (
+        <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-[100001] overflow-hidden">
+          <div className="p-2 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+            <input
+              type="text"
+              placeholder="Rechercher..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full px-3 py-2 text-xs font-bold border border-slate-200 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-fleet/20 bg-white"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+          
+          <div className="max-h-56 overflow-y-auto p-1">
+            {options.length > 0 ? (
+              options.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => {
+                    onChange(option.id);
+                    setIsOpen(false);
+                    setSearchTerm('');
+                  }}
+                  className="w-full px-3 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors border-b border-slate-50 dark:border-slate-700/50 last:border-b-0 rounded-lg group"
+                >
+                  <div className="text-xs font-black text-slate-700 group-hover:text-fleet uppercase tracking-wider truncate">
+                    {renderOption ? renderOption(option) : (option.nom || option.libelle)}
+                  </div>
+                </button>
+              ))
+            ) : (
+              <div className="px-4 py-8 text-xs font-bold text-slate-400 text-center uppercase tracking-widest italic">
+                Aucun résultat valide
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  </div>
+);
 
 export default AffectationModal;

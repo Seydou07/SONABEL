@@ -23,6 +23,10 @@ const Localisation = sequelize.define('Localisation', {
   },
   description: {
     type: DataTypes.TEXT
+  },
+  service: {
+    type: DataTypes.STRING(100),
+    allowNull: true
   }
 }, {
   tableName: 'localisations',

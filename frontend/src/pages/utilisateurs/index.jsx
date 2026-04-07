@@ -1,44 +1,37 @@
 // pages/utilisateurs/index.jsx
 import React, { useState, useEffect } from 'react';
-import {
-    Box,
-    Button,
-    Paper,
-    Typography,
-    IconButton,
-    Tooltip,
-    Snackbar,
-    Alert,
-    InputAdornment,
-    TextField,
-    TablePagination,
-    Stack,
-    Chip,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    FormControl,
-    InputLabel,
-    Select,
-    MenuItem,
-    Grid,
-    Divider,
-    FormHelperText
-} from '@mui/material';
-import { DataGrid } from '@mui/x-data-grid';
-import {
-    Add as AddIcon,
-    Edit as EditIcon,
-    Delete as DeleteIcon,
-    Visibility as ViewIcon,
-    Search as SearchIcon,
-    Person as PersonIcon,
-    Security as SecurityIcon
-} from '@mui/icons-material';
+import { Box, Snackbar, Alert } from '@mui/material';
+import { 
+    Eye as ViewIcon, 
+    Edit2 as EditIcon, 
+    Trash2 as DeleteIcon,
+    User as PersonIcon,
+    Shield as SecurityIcon,
+    Search as SearchIcon
+} from 'lucide-react';
 
+import { DataTable } from '../../components';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import userService from '../../services/userService';
+import UserModal from './UserModal';
+
+const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
+  const variants = {
+    view: "text-fleet hover:bg-fleet/10 border-fleet/40",
+    edit: "text-amber-500 hover:bg-amber-500",
+    delete: "text-red-500 hover:bg-red-500"
+  };
+  
+  return (
+    <button
+      onClick={onClick}
+      className={`p-2 rounded-lg transition-all duration-200 hover:text-white ${variants[variant] || 'text-slate-400 hover:bg-slate-100'}`}
+      title={title}
+    >
+      <Icon size={18} />
+    </button>
+  );
+};
 
 const UtilisateursPage = () => {
     const [users, setUsers] = useState([]);
@@ -52,17 +45,6 @@ const UtilisateursPage = () => {
     const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(10);
-    const [errors, setErrors] = useState({});
-
-    const [formData, setFormData] = useState({
-        username: '',
-        password: '',
-        email: '',
-        nom: '',
-        prenom: '',
-        role: 'user',
-        service: ''
-    });
 
     const loadUsers = async () => {
         setLoading(true);
@@ -103,66 +85,21 @@ const UtilisateursPage = () => {
     const handleOpenModal = (mode, user = null) => {
         setModalMode(mode);
         setSelectedUser(user);
-        setErrors({});
-        if (user && mode !== 'add') {
-            setFormData({
-                username: user.username || '',
-                password: '',
-                email: user.email || '',
-                nom: user.nom || '',
-                prenom: user.prenom || '',
-                role: user.role || 'user',
-                service: user.service || ''
-            });
-        } else {
-            setFormData({
-                username: '',
-                password: '',
-                email: '',
-                nom: '',
-                prenom: '',
-                role: 'user',
-                service: ''
-            });
-        }
         setModalOpen(true);
     };
 
     const handleCloseModal = () => {
         setModalOpen(false);
         setSelectedUser(null);
-        setErrors({});
     };
 
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
-        if (errors[name]) setErrors(prev => ({ ...prev, [name]: '' }));
-    };
-
-    const validate = () => {
-        const newErrors = {};
-        if (!formData.username) newErrors.username = "Nom d'utilisateur requis";
-        if (modalMode === 'add' && !formData.password) newErrors.password = 'Mot de passe requis';
-        if (!formData.email) newErrors.email = 'Email requis';
-        if (formData.email && !/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = 'Email invalide';
-        if (!formData.nom) newErrors.nom = 'Nom requis';
-        return newErrors;
-    };
-
-    const handleSubmit = async () => {
-        const validationErrors = validate();
-        if (Object.keys(validationErrors).length > 0) {
-            setErrors(validationErrors);
-            return;
-        }
-
+    const handleSubmit = async (data) => {
         try {
             if (modalMode === 'add') {
-                await userService.create(formData);
+                await userService.create(data);
                 showSnackbar('Utilisateur créé avec succès');
             } else if (modalMode === 'edit') {
-                const dataToSend = { ...formData };
+                const dataToSend = { ...data };
                 if (!dataToSend.password) delete dataToSend.password;
                 await userService.update(selectedUser.id, dataToSend);
                 showSnackbar('Utilisateur modifié avec succès');
@@ -276,265 +213,107 @@ const UtilisateursPage = () => {
     const isReadOnly = modalMode === 'view';
 
     return (
-        <Box sx={{ p: 3 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-                <TextField
-                    variant="outlined"
-                    placeholder="Rechercher un utilisateur..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    InputProps={{
-                        startAdornment: (
-                            <InputAdornment position="start">
-                                <SearchIcon sx={{ color: '#999' }} />
-                            </InputAdornment>
-                        ),
-                        sx: { borderRadius: 2, width: 300 }
+        <>
+            <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh' }}>
+                <DataTable
+                    searchTerm={searchTerm}
+                    onSearchChange={setSearchTerm}
+                    searchPlaceholder="Rechercher un utilisateur..."
+                    primaryAction={{
+                        label: "Nouvel Utilisateur",
+                        onClick: () => handleOpenModal('add')
                     }}
-                    size="small"
+                    columns={[
+                        {
+                            field: 'utilisateur',
+                            headerName: 'Utilisateur',
+                            renderCell: ({ row }) => (
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                                        <PersonIcon size={20} />
+                                    </div>
+                                    <div className="flex flex-col">
+                                        <span className="font-bold text-slate-900 dark:text-white leading-tight">
+                                            {row.nom} {row.prenom}
+                                        </span>
+                                        <span className="text-[11px] text-slate-400 font-medium">@{row.username}</span>
+                                    </div>
+                                </div>
+                            )
+                        },
+                        {
+                            field: 'email',
+                            headerName: 'Contact',
+                            renderCell: ({ row }) => (
+                                <div className="flex flex-col">
+                                    <span className="text-slate-600 dark:text-slate-300 font-medium">{row.email}</span>
+                                    <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">{row.service || 'Non spécifié'}</span>
+                                </div>
+                            )
+                        },
+                        {
+                            field: 'role',
+                            headerName: 'Rôle / Accès',
+                            renderCell: ({ row }) => {
+                                const color = getRoleColor(row.role);
+                                return (
+                                    <span 
+                                        className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest leading-none"
+                                        style={{ backgroundColor: `${color}15`, color: color }}
+                                    >
+                                        {getRoleLabel(row.role)}
+                                    </span>
+                                );
+                            }
+                        },
+                        {
+                            field: 'actions',
+                            headerName: 'Actions',
+                            headerClassName: 'text-right',
+                            cellClassName: 'text-right',
+                            renderCell: ({ row }) => (
+                                <div className="flex items-center justify-end gap-1">
+                                    <ActionButton 
+                                        onClick={() => handleOpenModal('view', row)}
+                                        icon={ViewIcon}
+                                        variant="view"
+                                        title="Voir détails"
+                                    />
+                                    <ActionButton 
+                                        onClick={() => handleOpenModal('edit', row)}
+                                        icon={EditIcon}
+                                        variant="edit"
+                                        title="Modifier"
+                                    />
+                                    <ActionButton 
+                                        onClick={() => setConfirmDelete({ open: true, id: row.id })}
+                                        icon={DeleteIcon}
+                                        variant="delete"
+                                        title="Supprimer"
+                                    />
+                                </div>
+                            )
+                        }
+                    ]}
+                    data={filteredUsers.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
+                    loading={loading}
+                    pagination={true}
+                    currentPage={page}
+                    totalPages={Math.ceil(filteredUsers.length / rowsPerPage)}
+                    rowsPerPage={rowsPerPage}
+                    totalItems={filteredUsers.length}
+                    onPageChange={setPage}
+                    onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
                 />
-
-                <Button
-                    variant="contained"
-                    startIcon={<AddIcon />}
-                    onClick={() => handleOpenModal('add')}
-                    sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005000' } }}
-                >
-                    Nouvel utilisateur
-                </Button>
             </Box>
 
-            <Paper sx={{ width: '100%', borderRadius: 2, overflow: 'hidden' }}>
-                <DataGrid
-                    rows={filteredUsers.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
-                    columns={columns}
-                    rowCount={filteredUsers.length}
-                    loading={loading}
-                    getRowId={(row) => row.id}
-                    disableSelectionOnClick
-                    disableColumnMenu={true}
-                    disableColumnFilter={true}
-                    disableColumnSelector={true}
-                    disableDensitySelector={true}
-                    hideFooter={true}
-                    autoHeight
-                    rowHeight={60}
-                    sx={{
-                        border: 'none',
-                        '& .MuiDataGrid-columnHeaders': {
-                            bgcolor: '#f8f9fa',
-                            borderBottom: '2px solid #e0e0e0',
-                            minHeight: '48px !important'
-                        },
-                        '& .MuiDataGrid-columnHeader': {
-                            '&:focus': { outline: 'none' },
-                            '&:focus-within': { outline: 'none' }
-                        },
-                        '& .MuiDataGrid-cell': {
-                            borderBottom: '1px solid #f0f0f0',
-                            '&:focus': { outline: 'none' }
-                        },
-                        '& .MuiDataGrid-row:hover': {
-                            bgcolor: '#f5f5f5'
-                        }
-                    }}
-                />
-
-                <Box sx={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    alignItems: 'center',
-                    p: 2,
-                    borderTop: '1px solid #e0e0e0',
-                    bgcolor: '#f8f9fa'
-                }}>
-                    <TablePagination
-                        component="div"
-                        count={filteredUsers.length}
-                        page={page}
-                        onPageChange={(e, p) => setPage(p)}
-                        rowsPerPage={rowsPerPage}
-                        onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
-                        rowsPerPageOptions={[5, 10, 25]}
-                        labelRowsPerPage=""
-                        labelDisplayedRows={({ from, to, count }) => `${from}-${to} sur ${count}`}
-                        sx={{
-                            '& .MuiTablePagination-select': { borderRadius: 1 },
-                            '& .MuiTablePagination-selectLabel': { display: 'none' },
-                            '& .MuiTablePagination-displayedRows': { mb: 0 }
-                        }}
-                    />
-                </Box>
-            </Paper>
-
-            {/* Modal Utilisateur */}
-            <Dialog open={modalOpen} onClose={handleCloseModal} maxWidth="sm" fullWidth>
-                <DialogTitle sx={{ bgcolor: '#006400', color: 'white', display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <PersonIcon />
-                    {modalMode === 'add' ? 'Nouvel utilisateur' : modalMode === 'edit' ? 'Modifier l\'utilisateur' : 'Détails de l\'utilisateur'}
-                </DialogTitle>
-                <DialogContent sx={{ mt: 2 }}>
-                    <Box sx={{ pt: 1 }}>
-                        {isReadOnly ? (
-                            <Box>
-                                <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f8fafc', borderRadius: 2, border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: 3 }}>
-                                    <Box sx={{ bgcolor: '#00640015', p: 2, borderRadius: '50%' }}>
-                                        <PersonIcon sx={{ fontSize: 40, color: '#006400' }} />
-                                    </Box>
-                                    <Box>
-                                        <Typography variant="h5" sx={{ fontWeight: 700, color: '#1e293b' }}>
-                                            {formData.nom} {formData.prenom}
-                                        </Typography>
-                                        <Typography variant="body1" color="text.secondary">
-                                            @{formData.username}
-                                        </Typography>
-                                    </Box>
-                                </Paper>
-
-                                <Grid container spacing={2}>
-                                    <Grid item xs={12} md={6}>
-                                        <Paper elevation={0} sx={{ p: 2, bgcolor: '#f9f9f9', borderRadius: 2, height: '100%' }}>
-                                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-                                                Contact
-                                            </Typography>
-                                            <Box sx={{ mb: 2 }}>
-                                                <Typography variant="body2" color="text.secondary">Email</Typography>
-                                                <Typography variant="body1" sx={{ fontWeight: 500 }}>{formData.email}</Typography>
-                                            </Box>
-                                        </Paper>
-                                    </Grid>
-                                    <Grid item xs={12} md={6}>
-                                        <Paper elevation={0} sx={{ p: 2, bgcolor: '#f9f9f9', borderRadius: 2, height: '100%' }}>
-                                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-                                                Accès
-                                            </Typography>
-                                            <Box sx={{ mb: 2 }}>
-                                                <Typography variant="body2" color="text.secondary">Rôle</Typography>
-                                                <Chip
-                                                    label={getRoleLabel(formData.role)}
-                                                    size="small"
-                                                    sx={{
-                                                        bgcolor: `${getRoleColor(formData.role)}15`,
-                                                        color: getRoleColor(formData.role),
-                                                        fontWeight: 600,
-                                                        mt: 0.5
-                                                    }}
-                                                />
-                                            </Box>
-                                            <Box>
-                                                <Typography variant="body2" color="text.secondary">Service</Typography>
-                                                <Typography variant="body1" sx={{ fontWeight: 500 }}>{formData.service || '—'}</Typography>
-                                            </Box>
-                                        </Paper>
-                                    </Grid>
-                                </Grid>
-
-                                <Typography variant="body2" color="text.secondary" sx={{ mt: 3, textAlign: 'center', fontStyle: 'italic' }}>
-                                    Fiche utilisateur en lecture seule
-                                </Typography>
-                            </Box>
-                        ) : (
-                            <>
-                                <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-                                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                                        <PersonIcon sx={{ color: '#006400', mr: 1 }} />
-                                        <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-                                            Informations personnelles
-                                        </Typography>
-                                    </Box>
-                                    <Divider sx={{ mb: 2 }} />
-                                    <Grid container spacing={2}>
-                                        <Grid item xs={12} md={6}>
-                                            <TextField
-                                                fullWidth label="Nom *" name="nom"
-                                                value={formData.nom} onChange={handleChange}
-                                                error={!!errors.nom} helperText={errors.nom}
-                                                disabled={isReadOnly} size="small"
-                                            />
-                                        </Grid>
-                                        <Grid item xs={12} md={6}>
-                                            <TextField
-                                                fullWidth label="Prénom" name="prenom"
-                                                value={formData.prenom} onChange={handleChange}
-                                                disabled={isReadOnly} size="small"
-                                            />
-                                        </Grid>
-                                        <Grid item xs={12}>
-                                            <TextField
-                                                fullWidth label="Email *" name="email" type="email"
-                                                value={formData.email} onChange={handleChange}
-                                                error={!!errors.email} helperText={errors.email}
-                                                disabled={isReadOnly} size="small"
-                                            />
-                                        </Grid>
-                                    </Grid>
-                                </Paper>
-
-                                <Paper elevation={0} sx={{ p: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-                                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                                        <SecurityIcon sx={{ color: '#006400', mr: 1 }} />
-                                        <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-                                            Compte et accès
-                                        </Typography>
-                                    </Box>
-                                    <Divider sx={{ mb: 2 }} />
-                                    <Grid container spacing={2}>
-                                        <Grid item xs={12} md={6}>
-                                            <TextField
-                                                fullWidth label="Nom d'utilisateur *" name="username"
-                                                value={formData.username} onChange={handleChange}
-                                                error={!!errors.username} helperText={errors.username}
-                                                disabled={isReadOnly} size="small"
-                                            />
-                                        </Grid>
-                                        <Grid item xs={12} md={4}>
-                                            <FormControl fullWidth size="small" disabled={isReadOnly}>
-                                                <InputLabel>Rôle</InputLabel>
-                                                <Select name="role" value={formData.role} onChange={handleChange} label="Rôle">
-                                                    <MenuItem value="admin">Administrateur</MenuItem>
-                                                    <MenuItem value="manager">Manager</MenuItem>
-                                                    <MenuItem value="user">Utilisateur</MenuItem>
-                                                </Select>
-                                            </FormControl>
-                                        </Grid>
-                                        <Grid item xs={12} md={8}>
-                                            <TextField
-                                                fullWidth label="Service" name="service"
-                                                value={formData.service} onChange={handleChange}
-                                                placeholder="ex: SONABEL, DRH"
-                                                disabled={isReadOnly} size="small"
-                                            />
-                                        </Grid>
-                                        {!isReadOnly && (
-                                            <Grid item xs={12}>
-                                                <TextField
-                                                    fullWidth
-                                                    label={modalMode === 'add' ? 'Mot de passe *' : 'Nouveau mot de passe (laisser vide pour ne pas changer)'}
-                                                    name="password" type="password"
-                                                    value={formData.password} onChange={handleChange}
-                                                    error={!!errors.password} helperText={errors.password}
-                                                    size="small"
-                                                />
-                                            </Grid>
-                                        )}
-                                    </Grid>
-                                </Paper>
-                            </>
-                        )}
-                    </Box>
-                </DialogContent>
-                <DialogActions sx={{ p: 2 }}>
-                    <Button onClick={handleCloseModal} color="inherit">
-                        {isReadOnly ? 'Fermer' : 'Annuler'}
-                    </Button>
-                    {!isReadOnly && (
-                        <Button onClick={handleSubmit} variant="contained"
-                            sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005000' } }}>
-                            {modalMode === 'add' ? 'Créer' : 'Modifier'}
-                        </Button>
-                    )}
-                </DialogActions>
-            </Dialog>
+            <UserModal
+                open={modalOpen}
+                onClose={handleCloseModal}
+                initialData={selectedUser}
+                mode={modalMode}
+                onSave={handleSubmit}
+            />
 
             <ConfirmDialog
                 open={confirmDelete.open}
@@ -570,7 +349,7 @@ const UtilisateursPage = () => {
                     {snackbar.message}
                 </Alert>
             </Snackbar>
-        </Box>
+        </>
     );
 };
 

@@ -1,38 +1,67 @@
 const { Materiel, TypeMateriel, EtatMateriel, Localisation, Projet, Marque, Affectation, Agent, Historique } = require('../models');
 
+// Helper function for find or create
+const findOrCreateEntity = async (Model, value, field = 'nom') => {
+  if (!value || (typeof value === 'string' && value.trim() === '')) return null;
+  if (!isNaN(value) && value !== '') return parseInt(value);
+  try {
+    const [entity] = await Model.findOrCreate({
+      where: { [field]: value.trim() },
+      defaults: { [field]: value.trim() }
+    });
+    return entity.id;
+  } catch (err) {
+    console.error(`Error findOrCreate ${Model.name}:`, err);
+    return null;
+  }
+};
+
 exports.getAllMateriels = async (req, res) => {
   try {
-    const queryOptions = {
+    // Get all materiels with all affectations, then filter
+    const materiels = await Materiel.findAll({
+      where: req.serviceFilter || {},
       include: [
         { model: TypeMateriel, attributes: ['id', 'nom'] },
-        { model: EtatMateriel, attributes: ['id', 'libelle'] },
         { model: Localisation, attributes: ['id', 'nom', 'ville'] },
-        { model: Projet, attributes: ['id', 'nom'] },
+        { model: Projet, as: 'projet', attributes: ['id', 'nom'] },
         { model: Marque, attributes: ['id', 'nom'] },
+        { model: EtatMateriel, attributes: ['id', 'libelle', 'couleur'] },
         {
           model: Affectation,
-          where: { statut: 'en_cours' },
           required: false,
           include: [
             {
               model: Agent,
-              attributes: ['id', 'nom', 'prenom', 'matricule'],
-              include: [{ model: Projet, as: 'projet', attributes: ['id', 'nom'] }]
+              attributes: ['id', 'nom', 'prenom', 'matricule']
+            },
+            {
+              model: Projet,
+              as: 'projet',
+              attributes: ['id', 'nom']
             }
           ]
         }
       ],
       order: [['createdAt', 'DESC']]
-    };
-
-    if (req.serviceFilter) {
-      queryOptions.where = { service: req.serviceFilter.service };
-    }
-
-    const materiels = await Materiel.findAll(queryOptions);
-    res.json(materiels);
+    });
+    
+    // Filter affectations to keep only 'en_cours' ones
+    const filteredMateriels = materiels.map(materiel => {
+      const materielData = materiel.toJSON();
+      if (materielData.Affectations) {
+        materielData.Affectations = materielData.Affectations.filter(
+          aff => aff.statut === 'en_cours'
+        );
+      }
+      return materielData;
+    });
+    
+    console.log('Materiels found:', filteredMateriels.length);
+    res.json(filteredMateriels);
   } catch (error) {
     console.error('Erreur récupération matériels:', error);
+    require('fs').writeFileSync('debug_error.txt', error.stack || error.toString());
     res.status(500).json({ message: 'Erreur lors de la récupération des matériels' });
   }
 };
@@ -42,28 +71,41 @@ exports.getMaterielById = async (req, res) => {
     const materiel = await Materiel.findByPk(req.params.id, {
       include: [
         { model: TypeMateriel, attributes: ['id', 'nom'] },
-        { model: EtatMateriel, attributes: ['id', 'libelle'] },
         { model: Localisation, attributes: ['id', 'nom', 'ville'] },
-        { model: Projet, attributes: ['id', 'nom'] },
+        { model: Projet, as: 'projet', attributes: ['id', 'nom'] },
         { model: Marque, attributes: ['id', 'nom'] },
+        { model: EtatMateriel, attributes: ['id', 'libelle', 'couleur'] },
         {
           model: Affectation,
-          where: { statut: 'en_cours' },
           required: false,
           include: [
             {
               model: Agent,
-              attributes: ['id', 'nom', 'prenom', 'matricule', 'projet_id'],
-              include: [{ model: Projet, as: 'projet', attributes: ['id', 'nom'] }]
+              attributes: ['id', 'nom', 'prenom', 'matricule']
+            },
+            {
+              model: Projet,
+              as: 'projet',
+              attributes: ['id', 'nom']
             }
           ]
         }
       ]
     });
+    
     if (!materiel) {
       return res.status(404).json({ message: 'Matériel non trouvé' });
     }
-    res.json(materiel);
+    
+    // Filter affectations to keep only 'en_cours' ones
+    const materielData = materiel.toJSON();
+    if (materielData.Affectations) {
+      materielData.Affectations = materielData.Affectations.filter(
+        aff => aff.statut === 'en_cours'
+      );
+    }
+    
+    res.json(materielData);
   } catch (error) {
     console.error('Erreur récupération matériel:', error);
     res.status(500).json({ message: 'Erreur lors de la récupération du matériel' });
@@ -72,24 +114,26 @@ exports.getMaterielById = async (req, res) => {
 
 exports.createMateriel = async (req, res) => {
   try {
-    const { libelle, numero_serie, type_id, etat_id, date_acquisition, valeur, localisation_id, id_projet, marque_id, description } = req.body;
+    const { libelle, numero_serie, id_projet, date_acquisition, valeur, description } = req.body;
+    let { type_id, etat_id, marque_id, localisation_id } = req.body;
 
-    console.log('--- CREATE MATERIEL REQUEST ---');
-    console.log('Body:', JSON.stringify(req.body, null, 2));
-    console.log('-------------------------------');
+    const finalTypeId = await findOrCreateEntity(TypeMateriel, type_id);
+    const finalEtatId = await findOrCreateEntity(EtatMateriel, etat_id, 'libelle');
+    const finalMarqueId = await findOrCreateEntity(Marque, marque_id);
+    const finalLocalisationId = await findOrCreateEntity(Localisation, localisation_id);
 
     const materiel = await Materiel.create({
       libelle,
       numero_serie,
-      type_id: type_id || null,
-      etat_id: etat_id || null,
+      type_id: finalTypeId,
+      etat_id: finalEtatId,
       date_acquisition: date_acquisition || null,
       valeur: (valeur === '' || valeur === undefined) ? null : valeur,
-      localisation_id: localisation_id || null,
+      localisation_id: finalLocalisationId,
       id_projet: id_projet || null,
-      marque_id: marque_id || null,
+      marque_id: finalMarqueId,
       description: description || null,
-      service: req.user.service || null
+      service: req.user?.service || null
     });
 
     // Tracer l'ajout dans l'historique
@@ -139,30 +183,18 @@ exports.updateMateriel = async (req, res) => {
     };
 
     const updateData = { ...req.body };
+    
+    if (updateData.type_id !== undefined) updateData.type_id = await findOrCreateEntity(TypeMateriel, updateData.type_id);
+    if (updateData.etat_id !== undefined) updateData.etat_id = await findOrCreateEntity(EtatMateriel, updateData.etat_id, 'libelle');
+    if (updateData.marque_id !== undefined) updateData.marque_id = await findOrCreateEntity(Marque, updateData.marque_id);
+    if (updateData.localisation_id !== undefined) updateData.localisation_id = await findOrCreateEntity(Localisation, updateData.localisation_id);
 
-    // "si un materiel est toujours dans un projet en cour son statu peu pas etre disponible"
-    // Vérifier si le matériel est actuellement affecté (statut 'en_cours' dans les affectations)
-    if (updateData.etat_id == 1 || updateData.etat_id == "1") { // 1 = Disponible
-      const activeAffectation = await Affectation.findOne({
-        where: {
-          materiel_id: req.params.id,
-          statut: 'en_cours'
-        }
-      });
-
-      if (activeAffectation) {
-        console.warn(`[UPDATE MATERIEL] Blocked: Material ${req.params.id} is currently assigned`);
-        return res.status(400).json({
-          message: 'Impossible de marquer ce matériel comme "Disponible" car il est actuellement affecté à un projet en cours.'
-        });
-      }
-    }
     // Prevent accidental reset of service if not provided in body (unless intended)
     if (updateData.service === undefined) {
       delete updateData.service;
     }
 
-    ['type_id', 'etat_id', 'localisation_id', 'id_projet', 'marque_id', 'date_acquisition', 'valeur'].forEach(key => {
+    ['id_projet', 'date_acquisition', 'valeur'].forEach(key => {
       if (updateData[key] === '' || updateData[key] === undefined) {
         updateData[key] = null;
       }
@@ -224,6 +256,9 @@ exports.deleteMateriel = async (req, res) => {
     } catch (histError) {
       console.error('Erreur trace historique (non-bloquant):', histError);
     }
+
+    // Nettoyage de l'historique pour ce matériel (SET NULL)
+    await Historique.update({ materiel_id: null }, { where: { materiel_id: req.params.id } });
 
     await materiel.destroy();
 

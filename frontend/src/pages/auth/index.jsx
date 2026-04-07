@@ -1,26 +1,18 @@
 // pages/auth/index.jsx
 import React, { useState } from 'react';
-import { 
-  Container, 
-  Box, 
-  Typography, 
-  TextField, 
-  Button, 
-  Paper,
-  InputAdornment,
-  Alert,
-  CircularProgress
-} from '@mui/material';
-import AccountCircle from '@mui/icons-material/AccountCircle';
-import LockIcon from '@mui/icons-material/Lock';
-import { useNavigate } from 'react-router-dom';
-
+import {
+  AccountCircle,
+  Lock as LockIcon,
+  Visibility,
+  VisibilityOff
+} from '@mui/icons-material';
+import { CircularProgress } from '@mui/material';
 import sonabelLogo from '../../assets/sonabel.png';
 
-// pages/auth/index.jsx
 const Auth = ({ onLoginSuccess }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -30,7 +22,8 @@ const Auth = ({ onLoginSuccess }) => {
     setLoading(true);
 
     try {
-      const response = await fetch('http://localhost:3001/api/auth/login', {
+      const apiUrl = process.env.REACT_APP_API_URL || 'http://localhost:3001';
+      const response = await fetch(`${apiUrl}/api/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -44,7 +37,7 @@ const Auth = ({ onLoginSuccess }) => {
         localStorage.setItem('token', data.token);
         localStorage.setItem('isAuthenticated', 'true');
         localStorage.setItem('user', JSON.stringify(data.user));
-        
+
         if (onLoginSuccess) {
           onLoginSuccess();
         }
@@ -59,123 +52,108 @@ const Auth = ({ onLoginSuccess }) => {
     }
   };
 
-  // ... reste du code
-
-
   return (
-    <Container component="main" maxWidth="xs">
-      <Box sx={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center'
-      }}>
-        <Paper 
-          elevation={6} 
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            padding: 4,
-            borderRadius: 3,
-            width: '100%'
-          }}
-        >
-          <Box sx={{ mb: 3 }}>
-            <img 
-              src={sonabelLogo} 
-              alt="Logo SONABEL" 
-              style={{ width: '150px', height: 'auto' }}
-              onError={(e) => {
-                e.target.onerror = null;
-                e.target.style.display = 'none';
-              }}
-            />
-          </Box>
-          
-          <Typography component="h1" variant="h5" sx={{ fontWeight: 'bold', color: '#006400', mb: 1 }}>
-            Gestion du Matériel
-          </Typography>
-          
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Veuillez vous connecter pour accéder à l'application
-          </Typography>
+    <div className="h-screen w-screen overflow-hidden bg-slate-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md animate-in fade-in zoom-in duration-500">
+        {/* Login Card */}
+        <div className="bg-white rounded-[2rem] shadow-2xl p-8 border border-slate-100 flex flex-col items-center">
+          {/* Logo and Header */}
+          <div className="text-center mb-8 w-full">
+            <div className="flex justify-center mb-6">
+              <img
+                src={sonabelLogo}
+                alt="Logo SONABEL"
+                className="h-20 w-auto object-contain"
+              />
+            </div>
+            <h1 className="text-xl font-black tracking-tight text-slate-800 uppercase">
+              Gestion <span className="text-fleet">Matériel</span>
+            </h1>
+            <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] mt-1">
+              Portail d'accès
+            </p>
+          </div>
 
-          <Box component="form" onSubmit={handleLogin} sx={{ width: '100%' }}>
+          <form onSubmit={handleLogin} className="w-full space-y-5">
             {error && (
-              <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
+              <div className="p-4 bg-rose-50 border border-rose-100 rounded-[2rem] text-rose-600 text-xs font-bold animate-in slide-in-from-top-2">
                 {error}
-              </Alert>
+              </div>
             )}
-            
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              label="Nom d'utilisateur"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              disabled={loading}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <AccountCircle sx={{ color: '#006400' }} />
-                  </InputAdornment>
-                ),
-              }}
-              sx={{ mb: 2 }}
-              placeholder="admin"
-            />
-            
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              label="Mot de passe"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={loading}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <LockIcon sx={{ color: '#006400' }} />
-                  </InputAdornment>
-                ),
-              }}
-              sx={{ mb: 3 }}
-              placeholder="admin"
-            />
-            
-            <Button
+
+            <div>
+              <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2 block ml-1">
+                Utilisateur
+              </label>
+              <div className="relative group">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-300 group-focus-within:text-fleet transition-colors">
+                  <AccountCircle fontSize="small" />
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  disabled={loading}
+                  className="w-full pl-11 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-[2rem] text-sm font-bold placeholder:text-slate-300 focus:outline-none focus:ring-4 focus:ring-fleet/10 focus:border-fleet focus:bg-white transition-all"
+                  placeholder="votre identifiant"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2 block ml-1">
+                Mot de passe
+              </label>
+              <div className="relative group">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-300 group-focus-within:text-fleet transition-colors">
+                  <LockIcon fontSize="small" />
+                </div>
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={loading}
+                  className="w-full pl-11 pr-12 py-3.5 bg-slate-50 border border-slate-200 rounded-[2rem] text-sm font-bold placeholder:text-slate-300 focus:outline-none focus:ring-4 focus:ring-fleet/10 focus:border-fleet focus:bg-white transition-all"
+                  placeholder="••••••••"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-fleet transition-colors"
+                >
+                  {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                </button>
+              </div>
+            </div>
+
+            <button
               type="submit"
-              fullWidth
-              variant="contained"
               disabled={loading}
-              sx={{
-                py: 1.5,
-                bgcolor: '#006400',
-                '&:hover': { bgcolor: '#005000' },
-                '&.Mui-disabled': { bgcolor: '#cccccc' },
-                borderRadius: 2,
-                fontWeight: 600,
-                position: 'relative'
-              }}
+              className="w-full bg-fleet hover:bg-fleet-dark text-white font-black py-3.5 rounded-[2rem] shadow-lg shadow-fleet/20 flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:hover:scale-100 uppercase tracking-widest text-xs"
             >
               {loading ? (
-                <CircularProgress size={24} sx={{ color: 'white' }} />
+                <CircularProgress size={20} className="text-white" />
               ) : (
-                'Se connecter'
+                'Connexion'
               )}
-            </Button>
-            
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 2 }}>
-              Identifiants de démonstration : admin / admin
-            </Typography>
-          </Box>
-        </Paper>
-      </Box>
-    </Container>
+            </button>
+          </form>
+
+          <div className="mt-8 pt-6 border-t border-slate-50 text-center w-full">
+            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-relaxed">
+              SONABEL &copy; 2026<br />
+              Direction des Services d'Information
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 text-center text-[9px] font-bold text-slate-400 uppercase tracking-widest opacity-50">
+
+        </div>
+      </div>
+    </div>
   );
 };
 

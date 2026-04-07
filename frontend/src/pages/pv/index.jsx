@@ -2,65 +2,81 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Box,
-  Button,
-  Paper,
-  Typography,
-  IconButton,
-  Tooltip,
   Snackbar,
-  Alert,
-  InputAdornment,
-  TextField,
-  TablePagination,
-  Stack,
-  Chip
+  Alert
 } from '@mui/material';
-import { DataGrid } from '@mui/x-data-grid';
 import {
-  Add as AddIcon,
-  Edit as EditIcon,
-  Delete as DeleteIcon,
-  Visibility as ViewIcon,
-  Search as SearchIcon,
+  Eye as ViewIcon,
+  Edit2 as EditIcon,
+  Trash2 as DeleteIcon,
+  Plus as AddIcon,
   Download as DownloadIcon,
-  PictureAsPdf as PdfIcon,
-  InsertDriveFile as FileIcon,
-  CheckCircle as CheckIcon,
-  Cancel as NoFileIcon
-} from '@mui/icons-material';
+  FileCheck as CheckIcon,
+  XCircle as NoFileIcon,
+  MapPin as PinIcon,
+  File as FileIcon,
+  Filter
+} from 'lucide-react';
 
-import FormModal from '../../components/Modals/FormModal';
+import { DataTable } from '../../components';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import PvModal from './PvModal';
+import PvDetailModal from './PvDetailModal';
 import pvService from '../../services/pvService';
+import { cn } from '../../utils/cn';
 
-const PvPage = ({ userRole }) => {
+const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
+  const variants = {
+    view: "text-fleet hover:bg-fleet",
+    edit: "text-amber-500 hover:bg-amber-500",
+    delete: "text-red-500 hover:bg-red-500",
+    download: "text-emerald-600 hover:bg-emerald-600"
+  };
+  
+  return (
+    <button
+      onClick={onClick}
+      className={`p-2 rounded-lg transition-all duration-200 hover:text-white ${variants[variant] || 'text-slate-400 hover:bg-slate-100'}`}
+      title={title}
+    >
+      <Icon size={18} />
+    </button>
+  );
+};
+
+const PvPage = ({ user }) => {
   const [pvs, setPvs] = useState([]);
   const [filteredPvs, setFilteredPvs] = useState([]);
   const [projets, setProjets] = useState([]);
+  const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedPv, setSelectedPv] = useState(null);
   const [modalMode, setModalMode] = useState('add');
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedService, setSelectedService] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
-  const pvModalRef = useRef(null);
-
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const [pvsData, projetsData] = await Promise.all([
-        pvService.getAll(),
-        pvService.getMarches()
+      const serviceToFetch = user?.role === 'admin' ? selectedService : (user?.service || 'ALL');
+      const [pvsData, projetsData, agentsData] = await Promise.all([
+        pvService.getAll(serviceToFetch),
+        pvService.getProjets(),
+        pvService.getAgents()
       ]);
+      
+      // On garde les données telles quelles car le backend inclut déjà les relations
       setPvs(pvsData);
       setFilteredPvs(pvsData);
       setProjets(projetsData);
+      setAgents(agentsData);
     } catch (error) {
+      console.error('Erreur chargement PV:', error);
       showSnackbar('Erreur lors du chargement', 'error');
     } finally {
       setLoading(false);
@@ -69,19 +85,17 @@ const PvPage = ({ userRole }) => {
 
   useEffect(() => {
     loadAllData();
-  }, []);
+  }, [selectedService]);
 
   useEffect(() => {
     if (searchTerm.trim() === '') {
       setFilteredPvs(pvs);
     } else {
       const term = searchTerm.toLowerCase();
-      const filtered = pvs.filter(pv =>
-        pv.numero_marche?.toLowerCase().includes(term) ||
-        pv.objet?.toLowerCase().includes(term) ||
-        pv.lieu?.toLowerCase().includes(term) ||
-        pv.Projet?.nom?.toLowerCase().includes(term)
-      );
+      const filtered = pvs.filter(pv => {
+        const searchStr = `${pv.numero_marche || ''} ${pv.objet || ''} ${pv.lieu || ''} ${pv.projet?.nom || pv.projet_nom || ''} ${pv.Agent?.nom || pv.agent_nom || ''} ${pv.Agent?.prenom || ''}`.toLowerCase();
+        return searchStr.includes(term);
+      });
       setFilteredPvs(filtered);
       setPage(0);
     }
@@ -102,30 +116,20 @@ const PvPage = ({ userRole }) => {
     setSelectedPv(null);
   };
 
-  // Submit via ref — récupère les données du PvModal directement
-  const handleSubmit = async () => {
-    if (!pvModalRef.current) return;
-
-    // Valider
-    const isValid = pvModalRef.current.validate();
-    if (!isValid) return;
-
-    // Récupérer les données
-    const data = pvModalRef.current.getData();
-
+  const handleSubmit = async (formData) => {
     try {
       if (modalMode === 'add') {
-        await pvService.create(data);
+        await pvService.create(formData);
         showSnackbar('PV créé avec succès');
       } else if (modalMode === 'edit') {
-        await pvService.update(selectedPv.id, data);
+        await pvService.update(selectedPv.id, formData);
         showSnackbar('PV modifié avec succès');
       }
       handleCloseModal();
+      setPage(0);
       loadAllData();
     } catch (error) {
-      console.error('Erreur PV:', error);
-      showSnackbar(error.response?.data?.message || 'Une erreur est survenue', 'error');
+      showSnackbar('Erreur', 'error');
     }
   };
 
@@ -161,218 +165,175 @@ const PvPage = ({ userRole }) => {
     }
   };
 
-  const columns = [
-    {
-      field: 'numero_marche',
-      headerName: 'N° Marché',
-      flex: 0.8,
-      sortable: false,
-      disableColumnMenu: true
-    },
-    {
-      field: 'objet',
-      headerName: 'Objet',
-      flex: 1.5,
-      sortable: false,
-      disableColumnMenu: true
-    },
-    {
-      field: 'projet',
-      headerName: 'Projet',
-      flex: 1,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => params.row?.Projet?.nom || '—'
-    },
-    {
-      field: 'date_reception',
-      headerName: 'Date réception',
-      flex: 0.8,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        if (!params.row?.date_reception) return '—';
-        return new Date(params.row.date_reception).toLocaleDateString('fr-FR');
-      }
-    },
-    {
-      field: 'fichier',
-      headerName: 'Document',
-      flex: 0.7,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => (
-        params.row?.fichier ? (
-          <Chip
-            icon={<PdfIcon />}
-            label="PDF"
-            size="small"
-            color="success"
-            variant="outlined"
-            sx={{ fontWeight: 500 }}
-          />
-        ) : (
-          <Chip
-            label="Aucun"
-            size="small"
-            color="default"
-            variant="outlined"
-            sx={{ fontWeight: 500 }}
-          />
-        )
-      )
-    },
-    {
-      field: 'actions',
-      headerName: 'Actions',
-      flex: 1.2,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => (
-        <Stack direction="row" spacing={0.5} justifyContent="center">
-          <Tooltip title="Voir détails">
-            <IconButton color="info" size="small" onClick={() => handleOpenModal('view', params.row)}>
-              <ViewIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-
-          {params.row.fichier && (
-            <Tooltip title="Télécharger">
-              <IconButton color="success" size="small" onClick={() => handleDownload(params.row)}>
-                <DownloadIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-
-          {userRole !== 'user' && (
-            <Tooltip title="Modifier">
-              <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-
-          {userRole !== 'user' && (
-            <Tooltip title="Supprimer">
-              <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-        </Stack>
-      )
-    }
-  ];
-
   return (
-    <Box sx={{ p: 3 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <TextField
-          variant="outlined"
-          placeholder="Rechercher un PV..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon sx={{ color: '#999' }} />
-              </InputAdornment>
-            ),
-            sx: { borderRadius: 2, width: 300 }
+    <>
+      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh', width: '100%', overflow: 'auto' }}>
+        <DataTable
+          containerClassName="force-scrollbar"
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder="Rechercher un PV (numéro, objet, lieu...)"
+          primaryAction={{
+            label: "Nouveau PV",
+            onClick: () => handleOpenModal('add'),
+            icon: <AddIcon size={18} />
           }}
-          size="small"
+          filters={user?.role === 'admin' && (
+            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 px-3 h-11 shadow-sm">
+              <Filter size={16} className="text-slate-400" />
+              <select
+                value={selectedService}
+                onChange={(e) => setSelectedService(e.target.value)}
+                className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
+              >
+                <option value="ALL">TOUS LES SERVICES</option>
+                <option value="SONABEL">SONABEL</option>
+                <option value="PEDCEL">PEDCEL</option>
+              </select>
+            </div>
+          )}
+          columns={[
+            {
+              field: 'numero_marche',
+              headerName: 'PV / Marché',
+              width: '280px',
+              renderCell: ({ row }) => (
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-fleet border border-slate-100 shadow-sm">
+                    <FileIcon size={20} />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-bold text-slate-900 dark:text-white leading-tight uppercase">
+                      {row.numero_marche || '—'}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-400 truncate max-w-[200px]">
+                      {row.objet}
+                    </span>
+                  </div>
+                </div>
+              )
+            },
+            {
+              field: 'date_reception',
+              headerName: 'Réception',
+              width: '160px',
+              renderCell: ({ row }) => (
+                <div className="flex flex-col">
+                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                    {row.date_reception ? new Date(row.date_reception).toLocaleDateString('fr-FR') : '—'}
+                  </span>
+                  <span className="text-[10px] font-medium text-slate-400 truncate max-w-[130px]">
+                    {row.lieu || 'Non spécifié'}
+                  </span>
+                </div>
+              )
+            },
+            {
+              field: 'service',
+              headerName: 'Service',
+              width: '110px',
+              renderCell: ({ row }) => (
+                <span className="text-slate-500 dark:text-slate-400 font-medium text-xs">
+                  {row.service || 'SONABEL'}
+                </span>
+              )
+            },
+            {
+              field: 'agent',
+              headerName: 'Agent Responsable',
+              width: '220px',
+              renderCell: ({ row }) => {
+                const agent = row.Agent;
+                const agentName = agent ? `${agent.nom} ${agent.prenom}` : (row.agent_nom || '—');
+                return (
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {agentName}
+                  </span>
+                );
+              }
+            },
+            {
+              field: 'projet',
+              headerName: 'Projet',
+              width: '200px',
+              renderCell: ({ row }) => {
+                const projetNom = row.projet?.nom || row.projet_nom;
+                return projetNom ? (
+                  <span className="text-slate-900 dark:text-white font-bold truncate max-w-[180px]">
+                    {projetNom}
+                  </span>
+                ) : (
+                  <span className="text-slate-300 italic text-sm">Non affecté</span>
+                );
+              }
+            },
+            {
+              field: 'actions',
+              headerName: 'Actions',
+              width: '120px',
+              headerClassName: 'text-right',
+              cellClassName: 'text-right',
+              renderCell: ({ row }) => (
+                <div className="flex items-center justify-end gap-1">
+                  <ActionButton 
+                    onClick={() => handleOpenModal('view', row)}
+                    icon={ViewIcon}
+                    variant="view"
+                    title="Voir détails"
+                  />
+                  {user?.role !== 'user' && (
+                    <>
+                      <ActionButton 
+                        onClick={() => handleOpenModal('edit', row)}
+                        icon={EditIcon}
+                        variant="edit"
+                        title="Modifier"
+                      />
+                      <ActionButton 
+                        onClick={() => handleDelete(row.id)}
+                        icon={DeleteIcon}
+                        variant="delete"
+                        title="Supprimer"
+                      />
+                    </>
+                  )}
+                </div>
+              )
+            }
+          ]}
+          data={filteredPvs.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
+          loading={loading}
+          pagination={true}
+          currentPage={page}
+          totalPages={Math.ceil(filteredPvs.length / rowsPerPage)}
+          rowsPerPage={rowsPerPage}
+          totalItems={filteredPvs.length}
+          onPageChange={setPage}
+          onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
+          minWidth="1080px"
         />
-
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => handleOpenModal('add')}
-          sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005000' } }}
-        >
-          Nouveau PV
-        </Button>
       </Box>
 
-      <Paper sx={{ width: '100%', borderRadius: 2, overflow: 'hidden' }}>
-        <DataGrid
-          rows={filteredPvs}
-          columns={columns}
-          rowCount={filteredPvs.length}
-          loading={loading}
-          disableSelectionOnClick
-          disableColumnMenu={true}
-          disableColumnFilter={true}
-          disableColumnSelector={true}
-          disableDensitySelector={true}
-          hideFooter={true}
-          sx={{
-            border: 'none',
-            '& .MuiDataGrid-columnHeaders': {
-              bgcolor: '#f8f9fa',
-              borderBottom: '2px solid #e0e0e0',
-              minHeight: '48px !important'
-            },
-            '& .MuiDataGrid-columnHeader': {
-              '&:focus': { outline: 'none' },
-              '&:focus-within': { outline: 'none' }
-            },
-            '& .MuiDataGrid-cell': {
-              borderBottom: '1px solid #f0f0f0',
-              '&:focus': { outline: 'none' }
-            },
-            '& .MuiDataGrid-row:hover': {
-              bgcolor: '#f5f5f5'
-            }
-          }}
-          autoHeight
-        />
-
-        <Box sx={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          p: 2,
-          borderTop: '1px solid #e0e0e0',
-          bgcolor: '#f8f9fa'
-        }}>
-          <TablePagination
-            component="div"
-            count={filteredPvs.length}
-            page={page}
-            onPageChange={(e, newPage) => setPage(newPage)}
-            rowsPerPage={rowsPerPage}
-            onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
-            rowsPerPageOptions={[5, 10, 25]}
-            labelRowsPerPage=""
-            labelDisplayedRows={({ from, to, count }) => `${from}-${to} sur ${count}`}
-            sx={{
-              '& .MuiTablePagination-select': { borderRadius: 1 },
-              '& .MuiTablePagination-selectLabel': { display: 'none' },
-              '& .MuiTablePagination-displayedRows': { mb: 0 }
-            }}
-          />
-        </Box>
-      </Paper>
-
-      <FormModal
-        open={modalOpen}
-        onClose={handleCloseModal}
-        title={
-          modalMode === 'add' ? 'Nouveau PV de réception' :
-            modalMode === 'edit' ? 'Modifier le PV' :
-              'Détails du PV'
-        }
-        onSubmit={modalMode !== 'view' ? handleSubmit : null}
-        submitText={modalMode === 'add' ? 'Enregistrer' : modalMode === 'edit' ? 'Modifier' : ''}
-        maxWidth="md"
-      >
-        <PvModal
-          ref={pvModalRef}
-          mode={modalMode}
+      {modalMode === 'view' ? (
+        <PvDetailModal
+          open={modalOpen}
+          onClose={handleCloseModal}
           initialData={selectedPv}
+          agents={agents}
           projets={projets}
         />
-      </FormModal>
+      ) : (
+        <PvModal
+          open={modalOpen}
+          onClose={handleCloseModal}
+          initialData={selectedPv}
+          onSave={handleSubmit}
+          agents={agents}
+          projets={projets}
+          user={user}
+          defaultService={selectedService}
+        />
+      )}
 
       <ConfirmDialog
         open={confirmDelete.open}
@@ -398,7 +359,7 @@ const PvPage = ({ userRole }) => {
           {snackbar.message}
         </Alert>
       </Snackbar>
-    </Box>
+    </>
   );
 };
 

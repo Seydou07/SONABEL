@@ -3,8 +3,9 @@ import api from './api';
 
 const projetService = {
   // Récupérer tous les projets
-  getAll: async () => {
-    const response = await api.get('/projets');
+  getAll: async (service = null) => {
+    const url = service ? `/projets?service=${service}` : '/projets';
+    const response = await api.get(url);
     return response.data;
   },
 

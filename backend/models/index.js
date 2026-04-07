@@ -25,20 +25,27 @@ Agent.belongsTo(Projet, { foreignKey: 'projet_id', as: 'projet' });
 TypeMateriel.hasMany(Materiel, { foreignKey: 'type_id' });
 Materiel.belongsTo(TypeMateriel, { foreignKey: 'type_id' });
 
-EtatMateriel.hasMany(Materiel, { foreignKey: 'etat_id' });
-Materiel.belongsTo(EtatMateriel, { foreignKey: 'etat_id' });
-
 Localisation.hasMany(Materiel, { foreignKey: 'localisation_id' });
 Materiel.belongsTo(Localisation, { foreignKey: 'localisation_id' });
 
-Projet.hasMany(Materiel, { foreignKey: 'id_projet' });
-Materiel.belongsTo(Projet, { foreignKey: 'id_projet' });
+Projet.hasMany(Materiel, { foreignKey: 'id_projet', as: 'materiels' });
+Materiel.belongsTo(Projet, { foreignKey: 'id_projet', as: 'projet' });
 
 Marque.hasMany(Materiel, { foreignKey: 'marque_id' });
 Materiel.belongsTo(Marque, { foreignKey: 'marque_id' });
 
-Projet.hasMany(PvReception, { foreignKey: 'projet_id' });
-PvReception.belongsTo(Projet, { foreignKey: 'projet_id' });
+EtatMateriel.hasMany(Materiel, { foreignKey: 'etat_id' });
+Materiel.belongsTo(EtatMateriel, { foreignKey: 'etat_id' });
+
+// Associations Check-in/Check-out
+Affectation.belongsTo(EtatMateriel, { as: 'etatSortie', foreignKey: 'etat_sortie' });
+Affectation.belongsTo(EtatMateriel, { as: 'etatRetour', foreignKey: 'etat_retour' });
+
+Projet.hasMany(PvReception, { foreignKey: 'projet_id', as: 'pvs' });
+PvReception.belongsTo(Projet, { foreignKey: 'projet_id', as: 'projet' });
+
+Agent.hasMany(PvReception, { foreignKey: 'agent_id' });
+PvReception.belongsTo(Agent, { foreignKey: 'agent_id' });
 
 Materiel.hasMany(Historique, { foreignKey: 'materiel_id' });
 Historique.belongsTo(Materiel, { foreignKey: 'materiel_id' });

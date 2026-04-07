@@ -3,8 +3,9 @@ import api from './api';
 
 const materielService = {
   // Récupérer tous les matériels
-  getAll: async () => {
-    const response = await api.get('/materiels');
+  getAll: async (service = null) => {
+    const url = service ? `/materiels?service=${service}` : '/materiels';
+    const response = await api.get(url);
     return response.data;
   },
 

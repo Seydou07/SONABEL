@@ -1,324 +1,394 @@
-const { Affectation, Materiel, Agent, Projet, PvReceptionAffectation, Historique, sequelize } = require('../models');
+// controllers/affectationController.js
+const { Affectation, Materiel, Agent, Projet, EtatMateriel, PvReceptionAffectation, Historique, TypeMateriel, Marque, sequelize } = require('../models');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-// Configuration de multer pour l'upload des PV
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const uploadPath = path.join(__dirname, '../uploads/pv_reception');
-    if (!fs.existsSync(uploadPath)) {
-      fs.mkdirSync(uploadPath, { recursive: true });
-    }
-    cb(null, uploadPath);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, 'pv-' + uniqueSuffix + path.extname(file.originalname));
-  }
-});
-
-const upload = multer({
-  storage: storage,
-  limits: {
-    fileSize: 10 * 1024 * 1024 // 10MB
-  },
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype === 'application/pdf') {
-      cb(null, true);
-    } else {
-      cb(new Error('Seuls les fichiers PDF sont autorisés'), false);
-    }
-  }
-});
-
+// ─── GET ALL ─────────────────────────────────────────────
 exports.getAllAffectations = async (req, res) => {
   try {
     const affectations = await Affectation.findAll({
       include: [
-        { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] },
+        { 
+          model: Materiel, 
+          include: [
+            { model: TypeMateriel },
+            { model: Marque }
+          ]
+        },
         {
           model: Agent,
           where: req.serviceFilter || {},
-          attributes: ['id', 'nom', 'prenom', 'matricule', 'service'],
-          required: req.serviceFilter ? true : false,
-          include: [{ model: Projet, as: 'projet', attributes: ['id', 'nom'] }]
+          required: req.serviceFilter ? true : false
         },
-        {
-          model: Projet,
-          as: 'projet',
-          attributes: ['id', 'nom'],
-          required: false
-        },
-        {
-          model: PvReceptionAffectation,
-          as: 'pvReception',
-          required: false
-        }
+        { model: Projet, as: 'projet', required: false },
+        { model: EtatMateriel, as: 'etatSortie', attributes: ['id', 'libelle', 'couleur'], required: false },
+        { model: EtatMateriel, as: 'etatRetour', attributes: ['id', 'libelle', 'couleur'], required: false },
+        { model: PvReceptionAffectation, as: 'pvReception', required: false }
       ],
-      attributes: ['id', 'agent_id', 'materiel_id', 'date_affectation', 'date_retour', 'commentaire', 'statut', 'pv_reception', 'createdAt', 'updatedAt'],
       order: [['createdAt', 'DESC']]
     });
 
-    // Construire les URLs pour les PV et nettoyer les objets
-    const cleanedAffectations = affectations.map(aff => {
-      try {
-        const plainAffectation = aff.get({ plain: true });
-
-        // Ajouter l'URL du PV si disponible avec vérification de sécurité
-        if (plainAffectation.pvReception && Array.isArray(plainAffectation.pvReception) && plainAffectation.pvReception.length > 0) {
-          const fileName = plainAffectation.pvReception[0].nom_fichier;
-          if (fileName) {
-            plainAffectation.pv_reception = `http://localhost:3001/uploads/pv_reception/${fileName}`;
-          }
-        }
-
-        // Supprimer l'objet pvReception pour éviter les données en double
-        delete plainAffectation.pvReception;
-
-        return plainAffectation;
-      } catch (mapError) {
-        console.error('Erreur mapping affectation:', mapError);
-        return aff.get({ plain: true });
+    const cleaned = affectations.map(aff => {
+      const plain = aff.get({ plain: true });
+      if (plain.pvReception?.length > 0) {
+        plain.pv_reception_url = `http://localhost:3001/uploads/pv_reception/${plain.pvReception[0].nom_fichier}`;
       }
+      delete plain.pvReception;
+      return plain;
     });
 
-    res.json(cleanedAffectations);
+    res.json(cleaned);
   } catch (error) {
     console.error('❌ Erreur récupération affectations:', error);
-    res.status(500).json({
-      message: 'Erreur lors de la récupération des affectations',
-      error: error.message
-    });
+    res.status(500).json({ message: 'Erreur lors de la récupération des affectations', error: error.message });
   }
 };
 
+// ─── GET BY ID ───────────────────────────────────────────
 exports.getAffectationById = async (req, res) => {
   try {
     const affectation = await Affectation.findByPk(req.params.id, {
       include: [
-        { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] },
-        { model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule'] },
-        { model: Projet, as: 'projet', attributes: ['id', 'nom'] }
-      ],
-      attributes: ['id', 'agent_id', 'materiel_id', 'projet_id', 'date_affectation', 'date_retour', 'commentaire', 'statut', 'pv_reception', 'createdAt', 'updatedAt']
+        { 
+          model: Materiel, 
+          include: [
+            { model: TypeMateriel },
+            { model: Marque }
+          ]
+        },
+        { model: Agent },
+        { model: Projet, as: 'projet' },
+        { model: EtatMateriel, as: 'etatSortie', attributes: ['id', 'libelle', 'couleur'], required: false },
+        { model: EtatMateriel, as: 'etatRetour', attributes: ['id', 'libelle', 'couleur'], required: false }
+      ]
     });
-    if (!affectation) {
-      return res.status(404).json({ message: 'Affectation non trouvée' });
-    }
-
-    // Nettoyer l'objet Sequelize
-    const cleanedAffectation = affectation.get({ plain: true });
-    res.json(cleanedAffectation);
+    if (!affectation) return res.status(404).json({ message: 'Affectation non trouvée' });
+    res.json(affectation.get({ plain: true }));
   } catch (error) {
     console.error('Erreur récupération affectation:', error);
-    res.status(500).json({ message: 'Erreur lors de la récupération de l\'affectation' });
+    res.status(500).json({ message: 'Erreur lors de la récupération' });
   }
 };
 
+// ─── CREATE (CHECK-OUT) ──────────────────────────────────
 exports.createAffectation = async (req, res) => {
   try {
-    const { materiel_id, agent_id, projet_id, date_affectation, date_retour, commentaire } = req.body;
+    const { materiel_id, agent_id, projet_id, date_affectation, date_retour, commentaire, etat_sortie } = req.body;
 
-    console.log('Création affectation - Données reçues:', { materiel_id, agent_id, projet_id, date_affectation, date_retour, commentaire });
+    // Si materiel_id est présent, vérifier qu'il existe et qu'il n'est pas déjà affecté
+    let finalEtatSortieId = etat_sortie;
+    if (materiel_id) {
+      const materiel = await Materiel.findByPk(materiel_id);
+      if (!materiel) return res.status(404).json({ message: 'Matériel non trouvé' });
 
-    // Vérifier si le matériel est au statut 'Disponible' (etat_id = 1)
-    const materiel = await Materiel.findByPk(materiel_id);
-    if (!materiel) {
-      return res.status(404).json({ message: 'Matériel non trouvé' });
-    }
-
-    if (materiel.etat_id != 1 && materiel.etat_id != "1") {
-      return res.status(400).json({
-        message: `Ce matériel n'est pas disponible (État actuel ID: ${materiel.etat_id}).`
+      // Vérifier si le matériel est déjà affecté (statut 'en_cours')
+      const existingAffectation = await Affectation.findOne({
+        where: { materiel_id: parseInt(materiel_id), statut: 'en_cours' },
+        include: [{ model: Agent, attributes: ['nom', 'prenom'] }]
       });
+
+      if (existingAffectation) {
+        return res.status(400).json({
+          message: `Ce matériel est déjà affecté à ${existingAffectation.Agent?.nom || 'un agent'} ${existingAffectation.Agent?.prenom || ''}. Terminez d'abord l'affectation actuelle.`
+        });
+      }
+
+      // Helper function for find or create
+      const findOrCreateEntity = async (Model, value, field = 'nom') => {
+        if (!value || (typeof value === 'string' && value.trim() === '')) return null;
+        if (!isNaN(value) && value !== '') return parseInt(value);
+        try {
+          const [entity] = await Model.findOrCreate({
+            where: { [field]: value.trim() },
+            defaults: { [field]: value.trim() }
+          });
+          return entity.id;
+        } catch (err) {
+          console.error(`Error findOrCreate ${Model.name}:`, err);
+          return null;
+        }
+      };
+
+      // Gérer l'état de sortie s'il est fourni sous forme de texte
+      finalEtatSortieId = await findOrCreateEntity(EtatMateriel, etat_sortie, 'libelle') || materiel.etat_id;
     }
 
-    // Vérifier si le matériel est déjà affecté (statut 'en_cours')
-    const existingAffectation = await Affectation.findOne({
-      where: {
-        materiel_id: parseInt(materiel_id),
-        statut: 'en_cours'
-      },
-      include: [{ model: Agent, attributes: ['nom', 'prenom'] }]
-    });
-
-    if (existingAffectation) {
-      return res.status(400).json({
-        message: `Ce matériel est déjà affecté à ${existingAffectation.Agent?.nom || 'un agent'} ${existingAffectation.Agent?.prenom || ''}. Veuillez d'abord terminer l'affectation actuelle.`
-      });
-    }
-
+    // Créer l'affectation
     const affectation = await Affectation.create({
-      materiel_id: parseInt(materiel_id) || null,
-      agent_id: parseInt(agent_id) || null,
-      projet_id: parseInt(projet_id) || null,
+      materiel_id: materiel_id ? parseInt(materiel_id) : null,
+      agent_id: agent_id ? parseInt(agent_id) : null,
+      projet_id: projet_id ? parseInt(projet_id) : null,
       date_affectation,
       date_retour: date_retour || null,
+      etat_sortie: finalEtatSortieId, 
       commentaire: commentaire || '',
       statut: 'en_cours',
       created_by: req.user?.username || 'system'
     });
 
-    // Mettre à jour le statut du matériel à 'Affecté' (ID 2) et enlever la localisation (magasin)
-    await materiel.update({
-      etat_id: 2,
-      localisation_id: null
-    });
+    // Mettre à jour le projet_id de l'agent si un projet est spécifié
+    if (projet_id && agent_id) {
+      await Agent.update(
+        { projet_id: parseInt(projet_id) },
+        { where: { id: parseInt(agent_id) } }
+      );
+    }
 
-    console.log('Affectation créée (brute):', JSON.stringify(affectation, null, 2));
-
-    // Si un fichier PV a été uploadé, l'enregistrer dans PvReceptionAffectation
-    let pvReceptionUrl = null;
+    // Upload PV si présent
+    let pvUrl = null;
     if (req.file) {
-      const pvReception = await PvReceptionAffectation.create({
+      await PvReceptionAffectation.create({
         affectation_id: affectation.id,
         nom_fichier: req.file.filename,
         chemin_fichier: req.file.path,
         taille_fichier: req.file.size,
         type_mime: req.file.mimetype
       });
-
-      pvReceptionUrl = `http://localhost:3001/uploads/pv_reception/${req.file.filename}`;
-      console.log('PV de réception enregistré:', pvReception);
+      pvUrl = `http://localhost:3001/uploads/pv_reception/${req.file.filename}`;
     }
 
-    // Récupérer l'affectation créée avec les includes
-    const createdAffectation = await Affectation.findByPk(affectation.id, {
-      include: [
-        { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] },
-        {
-          model: Agent,
-          attributes: ['id', 'nom', 'prenom', 'matricule'],
-          include: [{ model: Projet, as: 'projet', attributes: ['id', 'nom'] }]
-        },
-        {
-          model: PvReceptionAffectation,
-          as: 'pvReception',
-          required: false
-        }
-      ],
-      attributes: ['id', 'agent_id', 'materiel_id', 'date_affectation', 'date_retour', 'commentaire', 'statut', 'pv_reception', 'createdAt', 'updatedAt']
-    });
-
-    // Nettoyer et ajouter l'URL du PV
-    const cleanedAffectation = createdAffectation.get({ plain: true });
-    cleanedAffectation.pv_reception = pvReceptionUrl;
-    delete cleanedAffectation.pvReception;
-
-    // Créer une trace dans l'historique
+    // Historique
     try {
       await Historique.create({
-        materiel_id: cleanedAffectation.materiel_id,
-        nouvel_agent_id: cleanedAffectation.agent_id,
-        nouvel_projet_id: cleanedAffectation.Agent?.projet?.id || null,
-        type_mouvement: 'affectation',
+        materiel_id: materiel_id ? parseInt(materiel_id) : null,
+        nouvel_agent_id: agent_id ? parseInt(agent_id) : null,
+        nouvel_projet_id: projet_id ? parseInt(projet_id) : null,
+        type_mouvement: 'Affectation',
         date_mouvement: new Date(),
-        commentaire: `Affectation de ${cleanedAffectation.Materiel.libelle} à ${cleanedAffectation.Agent.nom} ${cleanedAffectation.Agent.prenom}`
+        commentaire: materiel_id ? `Check-out: matériel affecté` : `Affectation Agent au Projet`,
+        created_by: req.user?.username || 'system'
       });
-    } catch (histError) {
-      console.error('Erreur trace historique (non-bloquant):', histError);
-    }
+    } catch (e) { console.error('Historique error:', e); }
 
-    console.log('Affectation créée (avec includes):', JSON.stringify(cleanedAffectation, null, 2));
-
-    res.status(201).json({
-      message: 'Affectation créée avec succès',
-      affectation: cleanedAffectation
-    });
-  } catch (error) {
-    console.error('Erreur création affectation:', error);
-    console.error('Stack trace:', error.stack);
-    res.status(500).json({ message: 'Erreur lors de la création de l\'affectation', error: error.message });
-  }
-};
-
-exports.updateAffectation = async (req, res) => {
-  try {
-    console.log(`[UPDATE AFFECTATION] ID: ${req.params.id}`, req.body);
-    const affectation = await Affectation.findByPk(req.params.id);
-    if (!affectation) {
-      console.warn(`[UPDATE AFFECTATION] Affectation not found: ${req.params.id}`);
-      return res.status(404).json({ message: 'Affectation non trouvée' });
-    }
-
-    // Logic for project status based on user request:
-    // "si un materiel est toujours dans un projet en cour son statu peu pas etre disponible"
-    // This part is handled by the overall status of the material, but let's ensure
-    // we log what's happening.
-
-    await affectation.update(req.body);
-    console.log('[UPDATE AFFECTATION] Updated successfully');
-
-    // Récupérer l'affectation mise à jour avec les includes
-    const updatedAffectation = await Affectation.findByPk(req.params.id, {
+    // Récupérer avec includes
+    const created = await Affectation.findByPk(affectation.id, {
       include: [
-        { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] },
-        { model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule'] },
-        { model: Projet, as: 'projet', attributes: ['id', 'nom'] }
+        { 
+          model: Materiel, 
+          required: false,
+          include: [
+            { model: TypeMateriel },
+            { model: Marque }
+          ]
+        },
+        { model: Agent },
+        { model: Projet, as: 'projet', required: false },
+        { model: EtatMateriel, as: 'etatSortie', attributes: ['id', 'libelle', 'couleur'], required: false }
       ]
     });
 
-    const cleanedAffectation = updatedAffectation.get({ plain: true });
-
-    res.json({
-      message: 'Affectation modifiée avec succès',
-      affectation: cleanedAffectation
+    res.status(201).json({
+      message: 'Affectation créée avec succès (Check-out)',
+      affectation: created.get({ plain: true })
     });
   } catch (error) {
-    console.error('[UPDATE AFFECTATION] ERROR:', error);
-    res.status(500).json({
-      message: 'Erreur lors de la modification de l\'affectation',
-      error: error.message
-    });
+    console.error('Erreur création affectation:', error);
+    res.status(500).json({ message: 'Erreur lors de la création', error: error.message });
   }
 };
 
+// ─── CHECK-IN (RETOUR) ──────────────────────────────────
+exports.checkinAffectation = async (req, res) => {
+  try {
+    const { etat_retour, destination_retour, commentaire_retour } = req.body;
+    
+    const affectation = await Affectation.findByPk(req.params.id, {
+      include: [
+        { model: Materiel },
+        { model: Agent, attributes: ['id', 'nom', 'prenom', 'service'] },
+        { model: Projet, as: 'projet', attributes: ['id', 'nom', 'date_debut', 'date_fin'], required: false }
+      ]
+    });
+
+    if (!affectation) return res.status(404).json({ message: 'Affectation non trouvée' });
+    if (affectation.statut !== 'en_cours') {
+      return res.status(400).json({ message: 'Cette affectation n\'est plus en cours' });
+    }
+
+    // Helper function for find or create
+    const findOrCreateEntity = async (Model, value, field = 'nom') => {
+      if (!value || (typeof value === 'string' && value.trim() === '')) return null;
+      if (!isNaN(value) && value !== '') return parseInt(value);
+      try {
+        const [entity] = await Model.findOrCreate({
+          where: { [field]: value.trim() },
+          defaults: { [field]: value.trim() }
+        });
+        return entity.id;
+      } catch (err) {
+        console.error(`Error findOrCreate ${Model.name}:`, err);
+        return null;
+      }
+    };
+
+    // Gérer l'état de retour
+    const finalEtatRetourId = await findOrCreateEntity(EtatMateriel, etat_retour, 'libelle');
+
+    // Mettre à jour l'affectation
+    await affectation.update({
+      statut: 'termine',
+      etat_retour: finalEtatRetourId,
+      date_retour_effective: new Date().toISOString().split('T')[0],
+      destination_retour: destination_retour || 'Magasin',
+      commentaire_retour: commentaire_retour || ''
+    });
+
+    // Mettre à jour l'état physique du matériel
+    if (affectation.Materiel) {
+      await affectation.Materiel.update({ etat_id: finalEtatRetourId });
+    }
+
+    // Historique
+    try {
+      await Historique.create({
+        materiel_id: affectation.materiel_id,
+        ancien_agent_id: affectation.agent_id,
+        ancien_projet_id: affectation.projet_id,
+        type_mouvement: 'Retour',
+        date_mouvement: new Date(),
+        commentaire: `Check-in: matériel retourné → ${destination_retour || 'Magasin'}`,
+        created_by: req.user?.username || 'system'
+      });
+    } catch (e) { console.error('Historique error:', e); }
+
+    res.json({ message: 'Check-in validé avec succès. Matériel retourné.' });
+  } catch (error) {
+    console.error('Erreur check-in:', error);
+    res.status(500).json({ message: 'Erreur lors du check-in', error: error.message });
+  }
+};
+
+// ─── PENDING RETURNS ─────────────────────────────────────
+exports.getPendingReturns = async (req, res) => {
+  try {
+    const { Op } = require('sequelize');
+    const today = new Date().toISOString().split('T')[0];
+
+    const pending = await Affectation.findAll({
+      where: {
+        statut: 'en_cours',
+        date_retour: { [Op.lte]: today }
+      },
+      include: [
+        { 
+          model: Materiel, 
+          attributes: ['id', 'libelle', 'numero_serie', 'type_id', 'marque_id'],
+          include: [
+            { model: TypeMateriel, attributes: ['nom'] },
+            { model: Marque, attributes: ['nom'] }
+          ]
+        },
+        { model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule'] },
+        { model: Projet, as: 'projet', attributes: ['id', 'nom', 'date_debut', 'date_fin'], required: false },
+        { model: EtatMateriel, as: 'etatSortie', attributes: ['id', 'libelle', 'couleur'], required: false }
+      ],
+      order: [['date_retour', 'ASC']]
+    });
+
+    res.json(pending.map(p => p.get({ plain: true })));
+  } catch (error) {
+    console.error('Erreur pending returns:', error);
+    res.status(500).json({ message: 'Erreur', error: error.message });
+  }
+};
+
+// ─── UPDATE ──────────────────────────────────────────────
+exports.updateAffectation = async (req, res) => {
+  try {
+    const affectation = await Affectation.findByPk(req.params.id);
+    if (!affectation) return res.status(404).json({ message: 'Affectation non trouvée' });
+
+    const oldValues = {
+      materiel_id: affectation.materiel_id,
+      agent_id: affectation.agent_id,
+      projet_id: affectation.projet_id,
+      date_affectation: affectation.date_affectation,
+      date_retour: affectation.date_retour,
+      statut: affectation.statut
+    };
+
+    await affectation.update(req.body);
+
+    // Calculer les modifications
+    const details = {};
+    Object.keys(oldValues).forEach(key => {
+      const oldVal = oldValues[key] || '';
+      const newVal = req.body[key] !== undefined ? req.body[key] : oldVal;
+      if (String(oldVal) !== String(newVal)) {
+        details[key] = { ancien: oldVal || '—', nouveau: newVal || '—' };
+      }
+    });
+
+    if (Object.keys(details).length > 0) {
+      try {
+        await Historique.create({
+          materiel_id: affectation.materiel_id,
+          type_mouvement: 'Affectation',
+          date_mouvement: new Date(),
+          commentaire: `Modification de l'affectation #${affectation.id}`,
+          details: details,
+          created_by: req.user?.username || 'system'
+        });
+      } catch (e) {
+        console.error('Historique error:', e);
+      }
+    }
+
+    const updated = await Affectation.findByPk(req.params.id, {
+      include: [
+        { 
+          model: Materiel, 
+          include: [
+            { model: TypeMateriel },
+            { model: Marque }
+          ]
+        },
+        { model: Agent },
+        { model: Projet, as: 'projet', required: false }
+      ]
+    });
+
+    res.json({ message: 'Affectation modifiée avec succès', affectation: updated.get({ plain: true }) });
+  } catch (error) {
+    console.error('Erreur modification:', error);
+    res.status(500).json({ message: 'Erreur', error: error.message });
+  }
+};
+
+// ─── DELETE ──────────────────────────────────────────────
 exports.deleteAffectation = async (req, res) => {
   try {
     const affectation = await Affectation.findByPk(req.params.id, {
       include: [
-        { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] },
-        { model: Agent, attributes: ['id', 'nom', 'prenom'] }
+        { 
+          model: Materiel, 
+          include: [
+            { model: TypeMateriel },
+            { model: Marque }
+          ]
+        },
+        { model: Agent }
       ]
     });
+    if (!affectation) return res.status(404).json({ message: 'Affectation non trouvée' });
 
-    if (!affectation) {
-      return res.status(404).json({ message: 'Affectation non trouvée' });
-    }
-
-    const materiel_id = affectation.materiel_id;
-    const agent_id = affectation.agent_id;
-    const materiel_libelle = affectation.Materiel?.libelle || 'matériel';
-    const agent_fullname = affectation.Agent ? `${affectation.Agent.nom} ${affectation.Agent.prenom}` : '';
-
-    // Remettre le matériel en 'Disponible' (ID 1)
-    if (affectation.materiel_id) {
-      await Materiel.update(
-        { etat_id: 1 },
-        { where: { id: affectation.materiel_id } }
-      );
-    }
-
-    // Tracer la suppression/retour dans l'historique
+    // Historique
     try {
       await Historique.create({
-        materiel_id: materiel_id,
-        ancien_agent_id: agent_id,
-        type_mouvement: 'suppression_affectation',
+        materiel_id: affectation.materiel_id,
+        ancien_agent_id: affectation.agent_id,
+        type_mouvement: 'Suppression affectation',
         date_mouvement: new Date(),
-        commentaire: `Suppression de l'affectation: ${materiel_libelle} (était chez ${agent_fullname}). Matériel remis en disponible.`
+        commentaire: `Suppression de l'affectation: ${affectation.Materiel?.libelle || 'matériel'} (était chez ${affectation.Agent?.nom || ''} ${affectation.Agent?.prenom || ''})`,
+        created_by: req.user?.username || 'system'
       });
-    } catch (histError) {
-      console.error('Erreur trace historique (non-bloquant):', histError);
-    }
+    } catch (e) { console.error('Historique error:', e); }
 
-    // Suppression RÉELLE de l'affectation
     await affectation.destroy();
-
-    res.json({ message: 'Affectation supprimée et matériel remis en stock avec succès' });
+    res.json({ message: 'Affectation supprimée avec succès' });
   } catch (error) {
-    console.error('Erreur suppression affectation:', error);
-    res.status(500).json({ message: 'Erreur lors de la suppression de l\'affectation' });
+    console.error('Erreur suppression:', error);
+    res.status(500).json({ message: 'Erreur', error: error.message });
   }
 };

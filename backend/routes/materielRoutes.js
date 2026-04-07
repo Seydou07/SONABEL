@@ -10,6 +10,6 @@ router.get('/:id', filterByService, materielController.getMaterielById);
 
 router.post('/', authorize('admin', 'manager', 'user'), materielController.createMateriel);
 router.put('/:id', authorize('admin', 'manager'), materielController.updateMateriel);
-router.delete('/:id', authorize('admin', 'manager'), materielController.deleteMateriel);
+router.delete('/:id', admin, materielController.deleteMateriel);
 
 module.exports = router;

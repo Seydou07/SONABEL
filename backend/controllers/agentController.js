@@ -1,10 +1,9 @@
 // controllers/agentController.js
-const { Agent, Fonction, Projet, AffectationAgent, Historique, Affectation, Materiel } = require('../models');
+const { Agent, Fonction, Projet, AffectationAgent, Historique, Affectation, Materiel, EtatMateriel, Marque, TypeMateriel } = require('../models');
 
 // Récupérer tous les agents
 exports.getAllAgents = async (req, res) => {
   try {
-    console.log('[GET ALL AGENTS] Service filter:', req.serviceFilter);
     const agents = await Agent.findAll({
       where: req.serviceFilter || {},
       include: [
@@ -19,7 +18,14 @@ exports.getAllAgents = async (req, res) => {
           where: { statut: 'en_cours' },
           required: false,
           include: [
-            { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] }
+            { 
+              model: Materiel, 
+              include: [
+                { model: Marque, attributes: ['id', 'nom'] },
+                { model: TypeMateriel, attributes: ['id', 'nom'] },
+                { model: EtatMateriel, attributes: ['id', 'libelle', 'couleur'] }
+              ]
+            }
           ]
         }
       ],
@@ -29,44 +35,44 @@ exports.getAllAgents = async (req, res) => {
     res.json(agents);
   } catch (error) {
     console.error('[GET ALL AGENTS] ERROR:', error);
-    res.status(500).json({
-      message: 'Erreur lors de la récupération des agents',
-      error: error.message
-    });
+    res.status(500).json({ message: 'Erreur lors de la récupération des agents', error: error.message });
   }
 };
 
-// Récupérer un agent par ID
+// Récupérer un agent par ID — AVEC MATÉRIELS + PROJETS DYNAMIQUES
 exports.getAgentById = async (req, res) => {
   try {
     const where = { id: req.params.id };
     if (req.serviceFilter) {
-      where.service = req.serviceFilter.service;
+      Object.assign(where, req.serviceFilter);
     }
+
     const agent = await Agent.findOne({
       where,
       include: [
         { model: Fonction, attributes: ['id', 'nom'] },
-        {
-          model: Projet,
-          as: 'projet',
-          attributes: ['id', 'nom', 'statut', 'date_debut', 'date_fin']
-        },
+        { model: Projet, as: 'projet', attributes: ['id', 'nom', 'statut', 'date_debut', 'date_fin'] },
         {
           model: Affectation,
           where: { statut: 'en_cours' },
           required: false,
           include: [
-            { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] }
+            { 
+              model: Materiel, 
+              include: [
+                { model: Marque, attributes: ['id', 'nom'] },
+                { model: TypeMateriel, attributes: ['id', 'nom'] },
+                { model: EtatMateriel, attributes: ['id', 'libelle', 'couleur'] }
+              ]
+            },
+            { model: Projet, as: 'projet', attributes: ['id', 'nom', 'statut', 'date_debut', 'date_fin'], required: false },
+            { model: EtatMateriel, as: 'etatSortie', attributes: ['id', 'libelle', 'couleur'], required: false }
           ]
         }
       ]
     });
 
-    if (!agent) {
-      return res.status(404).json({ message: 'Agent non trouvé' });
-    }
-
+    if (!agent) return res.status(404).json({ message: 'Agent non trouvé' });
     res.json(agent);
   } catch (error) {
     console.error('Erreur récupération agent:', error);
@@ -86,27 +92,23 @@ exports.createAgent = async (req, res) => {
       });
     }
 
-    let fonctionId = null;
-
-    // Gérer la fonction (auto-complétion + création automatique)
-    if (fonction && typeof fonction === 'string' && fonction.trim() !== '') {
-      const fonctionName = fonction.trim();
-
+    // Helper function for find or create
+    const findOrCreateEntity = async (Model, value, field = 'nom') => {
+      if (!value || (typeof value === 'string' && value.trim() === '')) return null;
+      if (!isNaN(value) && value !== '') return parseInt(value);
       try {
-        let existingFonction = await Fonction.findOne({
-          where: { nom: fonctionName }
+        const [entity] = await Model.findOrCreate({
+          where: { [field]: value.trim() },
+          defaults: { [field]: value.trim() }
         });
-
-        if (existingFonction) {
-          fonctionId = existingFonction.id;
-        } else {
-          const newFonction = await Fonction.create({ nom: fonctionName });
-          fonctionId = newFonction.id;
-        }
-      } catch (fonctionError) {
-        console.error('Erreur gestion fonction:', fonctionError);
+        return entity.id;
+      } catch (err) {
+        console.error(`Error findOrCreate ${Model.name}:`, err);
+        return null;
       }
-    }
+    };
+
+    const fonctionId = await findOrCreateEntity(Fonction, fonction);
 
     // Créer l'agent
     const agent = await Agent.create({
@@ -138,6 +140,7 @@ exports.createAgent = async (req, res) => {
     try {
       await Historique.create({
         type_mouvement: 'agent',
+        nouvel_agent_id: agent.id,
         date_mouvement: new Date(),
         commentaire: `Ajout de l'agent: ${nom} ${prenom || ''} (${matricule})`
       });
@@ -188,22 +191,23 @@ exports.updateAgent = async (req, res) => {
 
     const { matricule, nom, prenom, date_naissance, telephone, email, fonction, projet_id, projets } = req.body;
 
-    let fonctionId = agent.fonction_id;
-
-    // Gérer la fonction
-    if (fonction && fonction.trim() !== '') {
-      const fonctionName = fonction.trim();
-      let existingFonction = await Fonction.findOne({ where: { nom: fonctionName } });
-
-      if (existingFonction) {
-        fonctionId = existingFonction.id;
-      } else {
-        const newFonction = await Fonction.create({ nom: fonctionName });
-        fonctionId = newFonction.id;
+    // Helper function for find or create
+    const findOrCreateEntity = async (Model, value, field = 'nom') => {
+      if (!value || (typeof value === 'string' && value.trim() === '')) return null;
+      if (!isNaN(value) && value !== '') return parseInt(value);
+      try {
+        const [entity] = await Model.findOrCreate({
+          where: { [field]: value.trim() },
+          defaults: { [field]: value.trim() }
+        });
+        return entity.id;
+      } catch (err) {
+        console.error(`Error findOrCreate ${Model.name}:`, err);
+        return null;
       }
-    } else if (fonction === '') {
-      fonctionId = null;
-    }
+    };
+
+    const fonctionId = await findOrCreateEntity(Fonction, fonction) || agent.fonction_id;
 
     // Mettre à jour l'agent
     await agent.update({
@@ -233,6 +237,7 @@ exports.updateAgent = async (req, res) => {
     try {
       await Historique.create({
         type_mouvement: 'agent',
+        nouvel_agent_id: agent.id,
         date_mouvement: new Date(),
         commentaire: `Modification de l'agent: ${nom} ${prenom || ''} (${matricule})`,
         details: Object.keys(details).length > 0 ? details : null
@@ -271,6 +276,19 @@ exports.deleteAgent = async (req, res) => {
     if (!agent) {
       return res.status(404).json({ message: 'Agent non trouvé' });
     }
+
+    // Nettoyage des références dans les autres tables avant suppression pour éviter les erreurs FK
+    const { Affectation, PvReception, Historique } = require('../models');
+    
+    // 1. Détacher les affectations de cet agent
+    await Affectation.update({ agent_id: null }, { where: { agent_id: req.params.id } });
+    
+    // 2. Détacher les PV de cet agent
+    await PvReception.update({ agent_id: null }, { where: { agent_id: req.params.id } });
+
+    // 3. Détacher l'historique
+    await Historique.update({ ancien_agent_id: null }, { where: { ancien_agent_id: req.params.id } });
+    await Historique.update({ nouvel_agent_id: null }, { where: { nouvel_agent_id: req.params.id } });
 
     // Créer une trace dans l'historique avant de supprimer
     try {

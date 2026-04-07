@@ -15,24 +15,46 @@ import {
   Stack,
   Chip
 } from '@mui/material';
-import { DataGrid } from '@mui/x-data-grid';
-import { frFR } from '@mui/x-data-grid/locales';
-import {
-  Add as AddIcon,
-  Edit as EditIcon,
-  Delete as DeleteIcon,
-  Visibility as ViewIcon,
-  Search as SearchIcon,
-  Download as DownloadIcon
-} from '@mui/icons-material';
-
+import { 
+  Eye as ViewIcon, 
+  Edit2 as EditIcon, 
+  Trash2 as DeleteIcon,
+  Calendar as CalendarIcon,
+  Monitor as ComputerIcon,
+  Filter,
+  ArrowUpRight,
+  UserPlus
+} from 'lucide-react';
+import { Plus as AddIcon } from 'lucide-react';
+import { DataTable } from '../../components';
+import projetService from '../../services/projetService';
+import agentService from '../../services/agentService';
+import materielService from '../../services/materielService';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
-
-import FormModal from '../../components/Modals/FormModal';
-import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import ProjetModal from './ProjetModal';
-import projetService from '../../services/projetService';
+import ProjetDetailModal from './ProjetDetailModal';
+import ConfirmDialog from '../../components/Modals/ConfirmDialog';
+import AffectationModal from '../affectations/AffectationModal';
+
+const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
+  const variants = {
+    view: "text-fleet hover:bg-fleet",
+    edit: "text-amber-500 hover:bg-amber-500",
+    delete: "text-red-500 hover:bg-red-500",
+    affecter: "text-emerald-600 hover:bg-emerald-600"
+  };
+  
+  return (
+    <button
+      onClick={onClick}
+      className={`p-2 rounded-lg transition-all duration-200 hover:text-white ${variants[variant] || 'text-slate-400 hover:bg-slate-100'}`}
+      title={title}
+    >
+      <Icon size={18} />
+    </button>
+  );
+};
 
 const ProjetsPage = ({ userRole }) => {
   const [projets, setProjets] = useState([]);
@@ -41,8 +63,13 @@ const ProjetsPage = ({ userRole }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedProjet, setSelectedProjet] = useState(null);
   const [modalMode, setModalMode] = useState('add');
+  const [affModalOpen, setAffModalOpen] = useState(false);
+  const [agents, setAgents] = useState([]);
+  const [materiels, setMateriels] = useState([]);
+  const [etats, setEtats] = useState([]);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [searchTerm, setSearchTerm] = useState('');
+  const [serviceFilter, setServiceFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
 
   // Pagination
@@ -52,10 +79,19 @@ const ProjetsPage = ({ userRole }) => {
   const loadProjets = async () => {
     setLoading(true);
     try {
-      const data = await projetService.getAll();
+      const activeService = serviceFilter === 'ALL' ? null : serviceFilter;
+      const [data, agentsData, materielsData, etatsData] = await Promise.all([
+        projetService.getAll(activeService),
+        agentService.getAll(),
+        materielService.getAll(),
+        materielService.getEtats()
+      ]);
       console.log('Projets data reçue:', data);
       setProjets(data);
       setFilteredProjets(data);
+      setAgents(agentsData);
+      setMateriels(materielsData);
+      setEtats(etatsData);
     } catch (error) {
       console.error('Erreur projets:', error);
       showSnackbar('Erreur lors du chargement', 'error');
@@ -88,7 +124,7 @@ const ProjetsPage = ({ userRole }) => {
 
   useEffect(() => {
     loadProjets();
-  }, []);
+  }, [serviceFilter]);
 
   useEffect(() => {
     if (searchTerm.trim() === '') {
@@ -137,6 +173,11 @@ const ProjetsPage = ({ userRole }) => {
     setSelectedProjet(null);
   };
 
+  const handleOpenAssign = (projet) => {
+    setSelectedProjet(projet);
+    setAffModalOpen(true);
+  };
+
   const handleSubmit = async (formData) => {
     try {
       if (modalMode === 'add') {
@@ -154,8 +195,26 @@ const ProjetsPage = ({ userRole }) => {
     }
   };
 
-  const handleDelete = (id) => {
-    setConfirmDelete({ open: true, id });
+  const handleDelete = (projet) => {
+    // Calculer l'impact
+    const agents = projet.agents || projet.Agents || [];
+    const agentsCount = agents.length;
+    
+    let warning = `Voulez-vous vraiment supprimer le projet "${projet.nom}" ?`;
+    
+    if (agentsCount > 0) {
+      const agentsList = agents.slice(0, 3).map(a => `${a.nom} ${a.prenom}`).join(', ');
+      const more = agentsCount > 3 ? ` et ${agentsCount - 3} autres` : '';
+      warning = `Attention : Le projet "${projet.nom}" est lié à ${agentsCount} agent(s) (dont ${agentsList}${more}). Si vous le supprimez, ils deviendront "Non affectés". Continuer ?`;
+    } else if (projet.statut === 'en_cours') {
+      warning = `Le projet "${projet.nom}" est actuellement EN COURS. Voulez-vous vraiment le supprimer ?`;
+    }
+
+    setConfirmDelete({ 
+      open: true, 
+      id: projet.id,
+      message: warning
+    });
   };
 
   const handleExport = async () => {
@@ -166,10 +225,12 @@ const ProjetsPage = ({ userRole }) => {
 
       worksheet.columns = [
         { header: 'NOM DU PROJET', key: 'nom', width: 30 },
+        { header: 'SERVICE', key: 'service', width: 20 },
         { header: 'STATUT', key: 'statut', width: 15 },
         { header: 'DATE DÉBUT', key: 'debut', width: 15 },
         { header: 'DATE FIN', key: 'fin', width: 15 },
         { header: 'BUDGET (FCFA)', key: 'budget', width: 20 },
+        { header: 'AGENTS AFFECTÉS', key: 'agents', width: 50 },
         { header: 'DESCRIPTION', key: 'description', width: 40 }
       ];
 
@@ -179,24 +240,39 @@ const ProjetsPage = ({ userRole }) => {
         cell.font = { bold: true, color: { argb: 'FFFFFF' }, size: 11 };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '006400' } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = {
+          top: { style: 'thin' }, left: { style: 'thin' }, 
+          bottom: { style: 'thin' }, right: { style: 'thin' }
+        };
       });
 
       filteredProjets.forEach((projet, index) => {
+        const agents = projet.agents || projet.Agents || [];
+        const agentList = agents.map(a => `${a.nom} ${a.prenom} (${a.matricule || '—'})`).join(', ');
+
         const row = worksheet.addRow({
           nom: projet.nom || '—',
+          service: projet.service || '—',
           statut: getStatutLabel(projet.statut),
           debut: projet.date_debut ? new Date(projet.date_debut).toLocaleDateString('fr-FR') : '—',
           fin: projet.date_fin ? new Date(projet.date_fin).toLocaleDateString('fr-FR') : '—',
-          budget: projet.budget ? `${projet.budget.toLocaleString('fr-FR')} FCFA` : '—',
+          budget: projet.budget ? `${parseFloat(projet.budget).toLocaleString('fr-FR')} FCFA` : '—',
+          agents: agentList || 'Aucun agent',
           description: projet.description || '—'
         });
         row.height = 25;
         row.alignment = { vertical: 'middle' };
-        if (index % 2 === 0) {
-          row.eachCell((cell) => {
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F2F2F2' } };
-          });
-        }
+        row.eachCell((cell) => {
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'E2E8F0' } },
+            left: { style: 'thin', color: { argb: 'E2E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'E2E8F0' } },
+            right: { style: 'thin', color: { argb: 'E2E8F0' } }
+          };
+          if (index % 2 === 0) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F8FAFC' } };
+          }
+        });
       });
 
       const buffer = await workbook.xlsx.writeBuffer();
@@ -344,7 +420,7 @@ const ProjetsPage = ({ userRole }) => {
           )}
           {userRole !== 'user' && (
             <Tooltip title="Supprimer">
-              <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
+              <IconButton color="error" size="small" onClick={() => handleDelete(params.row)}>
                 <DeleteIcon fontSize="small" />
               </IconButton>
             </Tooltip>
@@ -355,151 +431,198 @@ const ProjetsPage = ({ userRole }) => {
   ];
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <TextField
-          variant="outlined"
-          placeholder="Rechercher un projet..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon sx={{ color: '#2196f3' }} />
-              </InputAdornment>
-            ),
-            sx: { 
-              borderRadius: 2, 
-              width: 300,
-              '& .MuiOutlinedInput-root': {
-                '& fieldset': {
-                  borderColor: '#2196f3',
-                  borderWidth: '1px'
-                },
-                '&:hover fieldset': {
-                  borderColor: '#1976d2',
-                  borderWidth: '1px'
-                },
-                '&.Mui-focused fieldset': {
-                  borderColor: '#1976d2',
-                  borderWidth: '2px'
-                }
-              }
-            }
+    <>
+      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh', width: '100%', overflow: 'auto' }}>
+        <DataTable
+          containerClassName="force-scrollbar"
+          minWidth="1000px"
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder="Rechercher un projet..."
+          primaryAction={{
+            label: "Nouveau Projet",
+            onClick: () => handleOpenModal('add')
           }}
-          size="small"
+          secondaryAction={{
+            label: "Export Excel",
+            onClick: handleExport
+          }}
+          filters={userRole === 'admin' && (
+            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 px-3 h-11 shadow-sm">
+              <Filter size={16} className="text-slate-400" />
+              <select
+                value={serviceFilter}
+                onChange={(e) => setServiceFilter(e.target.value)}
+                className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
+              >
+                <option value="ALL">TOUS LES SERVICES</option>
+                <option value="SONABEL">SONABEL</option>
+                <option value="PEDCEL">PEDCEL</option>
+              </select>
+            </div>
+          )}
+          columns={[
+            {
+              field: 'projet',
+              headerName: 'Projet',
+              width: '160px',
+              renderCell: ({ row }) => (
+                <span className="font-bold text-slate-900 dark:text-white">
+                  {row.nom || '—'}
+                </span>
+              )
+            },
+            {
+              field: 'service',
+              headerName: 'Service',
+              width: '90px',
+              renderCell: ({ row }) => (
+                <span className="text-slate-500 dark:text-slate-400 font-medium">
+                  {row.service || '—'}
+                </span>
+              )
+            },
+            {
+              field: 'agents',
+              headerName: 'Agent(s)',
+              width: '160px',
+              renderCell: ({ row }) => {
+                const agents = row.agents || row.Agents || [];
+                if (agents.length === 0) return <span className="text-slate-300 italic text-[11px]">Aucun agent</span>;
+                return (
+                  <div className="flex flex-col gap-1.5">
+                    {agents.map(a => (
+                      <div key={a.id} className="flex flex-col leading-tight">
+                        <span className="font-bold text-slate-900 dark:text-white uppercase text-[11px]">
+                          {a.nom} {a.prenom}
+                        </span>
+                        <span className="text-[9px] text-fleet font-black uppercase tracking-widest">
+                          {a.matricule || '—'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              }
+            },
+            {
+              field: 'periode',
+              headerName: 'Période',
+              width: '150px',
+              renderCell: ({ row }) => {
+                const start = row.date_debut || row.DateDebut;
+                const end = row.date_fin || row.DateFin;
+                return (
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-300">
+                    <CalendarIcon size={14} className="text-slate-400" />
+                    <span>{start ? new Date(start).toLocaleDateString('fr-FR') : '—'}</span>
+                    <span className="text-slate-300">→</span>
+                    <span>{end ? new Date(end).toLocaleDateString('fr-FR') : '—'}</span>
+                  </div>
+                );
+              }
+            },
+            {
+              field: 'statut',
+              headerName: 'Statut',
+              width: '90px',
+              renderCell: ({ row }) => {
+                const color = getStatutColor(row.statut);
+                return (
+                  <span 
+                    className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest leading-none"
+                    style={{ backgroundColor: `${color}15`, color: color }}
+                  >
+                    {getStatutLabel(row.statut)}
+                  </span>
+                );
+              }
+            },
+            {
+              field: 'budget',
+              headerName: 'Budget',
+              width: '120px',
+              renderCell: ({ row }) => {
+                const budgetValue = row?.budget ?? row?.Budget;
+                if (!budgetValue) return <span className="text-slate-300">—</span>;
+                return (
+                  <div className="flex flex-col">
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {parseFloat(budgetValue).toLocaleString('fr-FR')} 
+                      <span className="text-[10px] text-slate-400 font-black ml-1">FCFA</span>
+                    </span>
+                  </div>
+                );
+              }
+            },
+            {
+              field: 'actions',
+              headerName: 'Actions',
+              headerClassName: 'text-right',
+              cellClassName: 'text-right',
+              width: '100px',
+              renderCell: ({ row }) => (
+                <div className="flex items-center justify-end gap-1">
+                  <ActionButton 
+                    onClick={() => handleOpenModal('view', row)}
+                    icon={ViewIcon}
+                    variant="view"
+                    title="Voir détails"
+                  />
+                  {userRole !== 'user' && (
+                    <>
+                      <ActionButton 
+                        onClick={() => handleOpenModal('edit', row)}
+                        icon={EditIcon}
+                        variant="edit"
+                        title="Modifier"
+                      />
+                      {userRole === 'admin' && (
+                        <ActionButton 
+                          onClick={() => handleDelete(row)}
+                          icon={DeleteIcon}
+                          variant="delete"
+                          title="Supprimer"
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
+              )
+            }
+          ]}
+          data={filteredProjets.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
+          loading={loading}
+          pagination={true}
+          currentPage={page}
+          totalPages={Math.ceil(filteredProjets.length / rowsPerPage)}
+          rowsPerPage={rowsPerPage}
+          totalItems={filteredProjets.length}
+          onPageChange={setPage}
+          onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
         />
-
-        <Stack direction="row" spacing={1}>
-          <Button
-            variant="outlined"
-            startIcon={<DownloadIcon />}
-            onClick={handleExport}
-            sx={{ color: '#006400', borderColor: '#006400' }}
-          >
-            Export Excel
-          </Button>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => handleOpenModal('add')}
-            sx={{ 
-              bgcolor: '#006400', 
-              '&:hover': { bgcolor: '#005000' },
-              boxShadow: '0 2px 4px rgba(0,100,0,0.2)',
-              fontWeight: 600,
-              px: 2
-            }}
-          >
-            Nouveau projet
-          </Button>
-        </Stack>
       </Box>
 
-      <Paper sx={{ width: '100%', borderRadius: 2, overflow: 'hidden' }}>
-        <DataGrid
-          rows={filteredProjets.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
-          columns={columns}
-          rowCount={filteredProjets.length}
-          loading={loading}
-          disableSelectionOnClick
-          disableColumnMenu={true}
-          disableColumnFilter={true}
-          disableColumnSelector={true}
-          disableDensitySelector={true}
-          hideFooter={true}
-          getRowId={(row) => row.id}
-          sx={{
-            border: 'none',
-            '& .MuiDataGrid-columnHeaders': {
-              bgcolor: '#f8f9fa',
-              borderBottom: '2px solid #e0e0e0',
-              minHeight: '48px !important'
-            },
-            '& .MuiDataGrid-columnHeader': {
-              '&:focus': { outline: 'none' },
-              '&:focus-within': { outline: 'none' }
-            },
-            '& .MuiDataGrid-cell': {
-              borderBottom: '1px solid #f0f0f0',
-              '&:focus': { outline: 'none' }
-            },
-            '& .MuiDataGrid-row:hover': {
-              bgcolor: '#f5f5f5'
-            }
-          }}
-          autoHeight
+      {modalMode === 'view' ? (
+        <ProjetDetailModal
+          open={modalOpen}
+          onClose={handleCloseModal}
+          projet={selectedProjet}
         />
-
-        <Box sx={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          p: 2,
-          borderTop: '1px solid #e0e0e0',
-          bgcolor: '#f8f9fa'
-        }}>
-          <TablePagination
-            component="div"
-            count={filteredProjets.length}
-            page={page}
-            onPageChange={handleChangePage}
-            rowsPerPage={rowsPerPage}
-            onRowsPerPageChange={handleChangeRowsPerPage}
-            rowsPerPageOptions={[5, 10, 25]}
-            labelRowsPerPage=""
-            labelDisplayedRows={({ from, to, count }) => `${from}-${to} sur ${count}`}
-            sx={{
-              '& .MuiTablePagination-select': { borderRadius: 1 },
-              '& .MuiTablePagination-selectLabel': { display: 'none' },
-              '& .MuiTablePagination-displayedRows': { mb: 0 }
-            }}
-          />
-        </Box>
-      </Paper>
-
-      <FormModal
-        open={modalOpen}
-        onClose={handleCloseModal}
-        title={
-          modalMode === 'add' ? 'Ajouter un projet' :
-            modalMode === 'edit' ? 'Modifier le projet' :
-              'Détails du projet'
-        }
-        onSubmit={modalMode !== 'view' ? handleSubmit : null}
-        submitText={modalMode === 'add' ? 'Ajouter' : modalMode === 'edit' ? 'Modifier' : ''}
-        maxWidth="md"
-      >
+      ) : (
         <ProjetModal
+          open={modalOpen}
+          onClose={handleCloseModal}
           mode={modalMode}
           initialData={selectedProjet}
+          onSave={handleSubmit}
         />
-      </FormModal>
+      )}
 
       <ConfirmDialog
         open={confirmDelete.open}
         title="Confirmation de suppression"
-        message="Voulez-vous vraiment supprimer ce projet ?"
+        message={confirmDelete.message || "Voulez-vous vraiment supprimer ce projet ?"}
         confirmText="Oui"
         cancelText="Non"
         onConfirm={async () => {
@@ -508,14 +631,13 @@ const ProjetsPage = ({ userRole }) => {
             showSnackbar('Projet supprimé avec succès');
             loadProjets();
           } catch (error) {
-            const errorMessage = error.response?.data?.message || error.response?.data?.details || 'Erreur lors de la suppression';
-            console.error('Erreur suppression projet dans frontend:', errorMessage);
+            const errorMessage = error.response?.data?.message || 'Erreur lors de la suppression';
             showSnackbar(errorMessage, 'error');
           } finally {
-            setConfirmDelete({ open: false, id: null });
+            setConfirmDelete({ open: false, id: null, message: '' });
           }
         }}
-        onCancel={() => setConfirmDelete({ open: false, id: null })}
+        onCancel={() => setConfirmDelete({ open: false, id: null, message: '' })}
       />
 
       <Snackbar
@@ -532,7 +654,7 @@ const ProjetsPage = ({ userRole }) => {
           {snackbar.message}
         </Alert>
       </Snackbar>
-    </Box>
+    </>
   );
 };
 

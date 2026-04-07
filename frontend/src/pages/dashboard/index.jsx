@@ -61,37 +61,37 @@ const DashboardPage = () => {
   }, []);
 
   const statsCards = [
-    { title: 'Total Agents', value: stats.totalAgents, icon: <PeopleIcon sx={{ fontSize: 48 }} />, color: '#3b82f6', bgColor: '#dbeafe' },
-    { title: 'Projets Actifs', value: stats.totalProjets, icon: <WorkIcon sx={{ fontSize: 48 }} />, color: '#10b981', bgColor: '#d1fae5' },
-    { title: 'Matériels', value: stats.totalMateriels, icon: <BuildIcon sx={{ fontSize: 48 }} />, color: '#f59e0b', bgColor: '#fef3c7' },
-    { title: 'Affectations', value: stats.totalAffectations, icon: <SwapIcon sx={{ fontSize: 48 }} />, color: '#8b5cf6', bgColor: '#ede9fe' },
-  ];
+    { title: 'Total Agents', value: stats.totalAgents, icon: <PeopleIcon sx={{ fontSize: 48 }} />, color: '#006400', bgColor: '#e6f0e6' },
+    { title: 'Projets Actifs', value: stats.totalProjets, icon: <WorkIcon sx={{ fontSize: 48 }} />, color: '#059669', bgColor: '#ecfdf5' },
+    { title: 'Matériels', value: stats.totalMateriels, icon: <BuildIcon sx={{ fontSize: 48 }} />, color: '#d97706', bgColor: '#fffbeb' },
+    { title: 'Affectations', value: stats.totalAffectations, icon: <SwapIcon sx={{ fontSize: 48 }} />, color: '#7c3aed', bgColor: '#f5f3ff' },
+];
 
-  const pieData = [
-    { name: 'Agents', value: stats.totalAgents || 0, color: '#3b82f6' },
-    { name: 'Projets', value: stats.totalProjets || 0, color: '#10b981' },
-    { name: 'Matériels', value: stats.totalMateriels || 0, color: '#f59e0b' },
-    { name: 'Affectations', value: stats.totalAffectations || 0, color: '#8b5cf6' },
-  ];
+const pieData = [
+  { name: 'Agents', value: stats.totalAgents || 0, color: '#006400' },
+  { name: 'Projets', value: stats.totalProjets || 0, color: '#059669' },
+  { name: 'Matériels', value: stats.totalMateriels || 0, color: '#d97706' },
+  { name: 'Affectations', value: stats.totalAffectations || 0, color: '#7c3aed' },
+];
 
   const getActivityIcon = (type) => {
     switch (type) {
-      case 'agent': return <PeopleIcon sx={{ fontSize: 18, color: '#3b82f6' }} />;
-      case 'materiel': return <BuildIcon sx={{ fontSize: 18, color: '#f59e0b' }} />;
-      case 'projet': return <WorkIcon sx={{ fontSize: 18, color: '#10b981' }} />;
-      case 'affectation': return <SwapIcon sx={{ fontSize: 18, color: '#8b5cf6' }} />;
-      case 'retour': return <RetourIcon sx={{ fontSize: 18, color: '#ef4444' }} />;
+      case 'agent': return <PeopleIcon sx={{ fontSize: 18, color: '#006400' }} />;
+      case 'materiel': return <BuildIcon sx={{ fontSize: 18, color: '#d97706' }} />;
+      case 'projet': return <WorkIcon sx={{ fontSize: 18, color: '#059669' }} />;
+      case 'affectation': return <SwapIcon sx={{ fontSize: 18, color: '#7c3aed' }} />;
+      case 'retour': return <RetourIcon sx={{ fontSize: 18, color: '#dc2626' }} />;
       default: return <HistoryIcon sx={{ fontSize: 18, color: '#999' }} />;
     }
   };
 
   const getActivityColor = (type) => {
     switch (type) {
-      case 'agent': return '#3b82f6';
-      case 'materiel': return '#f59e0b';
-      case 'projet': return '#10b981';
-      case 'affectation': return '#8b5cf6';
-      case 'retour': return '#ef4444';
+      case 'agent': return '#006400';
+      case 'materiel': return '#d97706';
+      case 'projet': return '#059669';
+      case 'affectation': return '#7c3aed';
+      case 'retour': return '#dc2626';
       default: return '#999';
     }
   };
@@ -283,7 +283,7 @@ const DashboardPage = () => {
           <Paper sx={{ p: 3, borderRadius: 2, boxShadow: '0 4px 12px rgba(0,0,0,0.05)', height: '100%', display: 'flex', flexDirection: 'column' }}>
             <Typography variant="h6" sx={{ fontWeight: 600, mb: 2, flexShrink: 0 }}>Répartition globale</Typography>
             <Box sx={{ flexGrow: 1, minHeight: 300, position: 'relative' }}>
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={300}>
                 <PieChart>
                   <Pie
                     data={pieData}

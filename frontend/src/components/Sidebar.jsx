@@ -1,237 +1,137 @@
 // components/Sidebar.jsx
 import React from 'react';
-import {
-  Drawer,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  Box,
-  Divider,
-  Typography,
-  useMediaQuery,
-  useTheme
-} from '@mui/material';
-import { NavLink } from 'react-router-dom';
-
-// Icônes
-import DashboardIcon from '@mui/icons-material/Dashboard';
-import PeopleIcon from '@mui/icons-material/People';
-import WorkIcon from '@mui/icons-material/Work';
-import BuildIcon from '@mui/icons-material/Build';
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
-import StoreIcon from '@mui/icons-material/Store';
-import CategoryIcon from '@mui/icons-material/Category';
-import DescriptionIcon from '@mui/icons-material/Description';
-import HistoryIcon from '@mui/icons-material/History';
-import LogoutIcon from '@mui/icons-material/Logout';
-import LabelIcon from '@mui/icons-material/Label';
-import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
-
+import { NavLink, useLocation } from 'react-router-dom';
+import { 
+  LayoutDashboard, 
+  Users, 
+  Briefcase, 
+  Wrench, 
+  ArrowLeftRight, 
+  Warehouse, 
+  Tag, 
+  FileText, 
+  History, 
+  ShieldCheck, 
+  LogOut,
+  ChevronLeft,
+  ChevronRight,
+  Bookmark
+} from 'lucide-react';
 import sonabelLogo from '../assets/sonabel.png';
+import { cn } from '../utils/cn'; 
 
 const menuItems = [
-  { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
-  { text: 'Agents', icon: <PeopleIcon />, path: '/agents' },
-  { text: 'Projets', icon: <WorkIcon />, path: '/projets' },
-  { text: 'Matériels', icon: <BuildIcon />, path: '/materiels' },
-  { text: 'Affectations', icon: <SwapHorizIcon />, path: '/affectations' },
-  { text: 'Magasins', icon: <StoreIcon />, path: '/magasins' },
-  { text: 'Marques', icon: <CategoryIcon />, path: '/marques' },
-  { text: 'Types', icon: <LabelIcon />, path: '/types' },
-  { text: 'PV Réception', icon: <DescriptionIcon />, path: '/pv' },
-  { text: 'Historique', icon: <HistoryIcon />, path: '/historique' },
-  { text: 'Utilisateurs', icon: <AdminPanelSettingsIcon />, path: '/utilisateurs', adminOnly: true },
+  { text: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
+  { text: 'Agents', icon: Users, path: '/agents' },
+  { text: 'Projets', icon: Briefcase, path: '/projets' },
+  { text: 'Matériels', icon: Wrench, path: '/materiels' },
+  { text: 'Affectations', icon: ArrowLeftRight, path: '/affectations' },
+  { text: 'Magasins', icon: Warehouse, path: '/magasins' },
+  { text: 'Marques', icon: Tag, path: '/marques' },
+  { text: 'Types', icon: Bookmark, path: '/types' },
+  { text: 'PV Réception', icon: FileText, path: '/pv' },
+  { text: 'Historique', icon: History, path: '/historique' },
+  { text: 'Utilisateurs', icon: ShieldCheck, path: '/utilisateurs', adminOnly: true },
 ];
 
-const Sidebar = ({ drawerWidth, mobileOpen, onClose, collapsed, onLogout, userRole }) => {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+const Sidebar = ({ mobileOpen, onClose, collapsed, onLogout, userRole }) => {
+  const location = useLocation();
+  
+  const filteredItems = menuItems.filter(item => !item.adminOnly || userRole === 'admin');
 
-  const drawer = (
-    <Box sx={{ overflow: 'hidden', height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {/* Partie GAUCHE de la barre verte : logo + nom de l'app */}
-      <Box sx={{
-        bgcolor: '#006400',
-        height: '64px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: collapsed ? 'center' : 'flex-start',
-        px: collapsed ? 1 : 2,
-        boxSizing: 'border-box'
-      }}>
-        <img
-          src={sonabelLogo}
-          alt="Logo SONABEL"
-          style={{
-            height: 32,
-            marginRight: collapsed ? 0 : 10,
-            display: 'block',
-            flexShrink: 0
-          }}
-        />
-        {!collapsed && (
-          <Typography
-            variant="body2"
-            noWrap
-            sx={{
-              fontWeight: 600,
-              color: 'white',
-              fontSize: '0.9rem',
-              letterSpacing: '0.5px',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            GESTION MATÉRIEL
-          </Typography>
-        )}
-      </Box>
+  const SidebarContent = (
+    <div className="h-full flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      {/* Header (Logo) */}
+      <div className="h-16 flex items-center bg-fleet px-4 shrink-0 overflow-hidden shadow-md">
+        <div className="flex items-center gap-3">
+          <img
+            src={sonabelLogo}
+            alt="Logo"
+            className="w-16 h-12 object-contain"
+          />
+          {!collapsed && (
+            <div className="flex flex-col leading-tight overflow-hidden animate-in fade-in slide-in-from-left-2 duration-300">
+              <span className="text-sm font-black tracking-tight text-white uppercase truncate">
+                Gestion
+              </span>
+              <span className="text-[10px] font-black text-white/80 uppercase tracking-widest">
+                Matériel
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
 
-      {/* Menu de navigation */}
-      <Box sx={{ flexGrow: 1, overflow: 'auto', mt: 2 }}>
-        <List>
-          {menuItems
-            .filter(item => !item.adminOnly || userRole === 'admin')
-            .map((item) => (
-              <ListItem key={item.text} disablePadding sx={{ mb: 0.5 }}>
-                <ListItemButton
-                  component={NavLink}
+      {/* Navigation Links */}
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 no-scrollbar px-0">
+        <ul className="space-y-1">
+          {filteredItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = location.pathname === item.path;
+            
+            return (
+              <li key={item.path}>
+                <NavLink
                   to={item.path}
-                  onClick={isMobile ? onClose : undefined}
-                  sx={{
-                    mx: 1,
-                    borderRadius: 1,
-                    color: '#555',
-                    justifyContent: collapsed ? 'center' : 'flex-start',
-                    px: collapsed ? 1 : 2,
-                    '&.active': {
-                      bgcolor: '#e8f0fe',
-                      color: '#006400',
-                      '& .MuiListItemIcon-root': {
-                        color: '#006400',
-                      },
-                    },
-                    '&:hover': {
-                      bgcolor: '#f0f0f0',
-                    },
-                  }}
-                >
-                  <ListItemIcon sx={{
-                    color: '#777',
-                    minWidth: collapsed ? 'auto' : 40,
-                    mr: collapsed ? 0 : 1
-                  }}>
-                    {item.icon}
-                  </ListItemIcon>
-                  {!collapsed && (
-                    <ListItemText
-                      primary={item.text}
-                      primaryTypographyProps={{ fontSize: '0.9rem', fontWeight: 500 }}
-                    />
+                  onClick={mobileOpen ? onClose : undefined}
+                  className={({ isActive }) => cn(
+                    "group flex items-center gap-2 pl-0.5 pr-2 py-3 transition-all duration-200 border-r-4 font-bold text-sm tracking-tight no-underline",
+                    isActive 
+                      ? "bg-fleet/[0.04] text-fleet border-fleet" 
+                      : "text-slate-500/60 hover:bg-slate-50 hover:text-fleet border-transparent"
                   )}
-                </ListItemButton>
-              </ListItem>
-            ))}
-        </List>
-      </Box>
+                >
+                  <Icon className={cn(
+                    "w-5 h-5 shrink-0 transition-colors",
+                    isActive ? "text-fleet" : "text-slate-400 group-hover:text-fleet"
+                  )} />
+                  {!collapsed && (
+                    <span className="truncate animate-in fade-in slide-in-from-left-2 duration-300">{item.text}</span>
+                  )}
+                </NavLink>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
 
-      {/* Déconnexion en bas */}
-      <Box sx={{ p: collapsed ? 1 : 2, borderTop: '1px solid #e0e0e0', mt: 'auto' }}>
-        <List disablePadding>
-          <ListItem disablePadding>
-            <ListItemButton
-              onClick={onLogout}
-              sx={{
-                borderRadius: 1,
-                color: '#d32f2f',
-                justifyContent: collapsed ? 'center' : 'flex-start',
-                px: collapsed ? 1 : 2,
-                py: 1.5,
-                minHeight: collapsed ? 'auto' : 48,
-                '&:hover': {
-                  bgcolor: '#ffebee',
-                  '& .MuiListItemIcon-root': {
-                    color: '#d32f2f',
-                  }
-                },
-                border: collapsed ? '1px solid #ffcdd2' : 'none',
-                bgcolor: collapsed ? '#ffebee' : 'transparent'
-              }}
-            >
-              <ListItemIcon sx={{
-                color: '#d32f2f',
-                minWidth: collapsed ? 'auto' : 40,
-                mr: collapsed ? 0 : 1,
-                fontSize: collapsed ? '1.2rem' : '1rem'
-              }}>
-                <LogoutIcon />
-              </ListItemIcon>
-              {!collapsed && (
-                <ListItemText
-                  primary="Déconnexion"
-                  primaryTypographyProps={{ fontSize: '0.9rem', fontWeight: 600 }}
-                />
-              )}
-            </ListItemButton>
-          </ListItem>
-        </List>
-      </Box>
-    </Box>
+      {/* Footer Action (Logout) */}
+      <div className="h-16 flex items-center shrink-0 border-t border-slate-100 dark:border-slate-800 px-4">
+        <button
+          onClick={onLogout}
+          className={cn(
+            "w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-bold text-sm tracking-tight text-rose-600 hover:bg-rose-50",
+            collapsed && "justify-center px-0"
+          )}
+        >
+          <LogOut className="w-5 h-5 shrink-0" />
+          {!collapsed && <span className="animate-in fade-in slide-in-from-left-2 duration-300">Déconnexion</span>}
+        </button>
+      </div>
+    </div>
   );
 
   return (
-    <Box
-      component="nav"
-      sx={{ width: { sm: drawerWidth }, flexShrink: { sm: 0 } }}
-    >
-      {/* Mobile drawer */}
-      <Drawer
-        variant="temporary"
-        open={mobileOpen}
-        onClose={onClose}
-        ModalProps={{ keepMounted: true }}
-        sx={{
-          display: { xs: 'block', sm: 'none' },
-          '& .MuiDrawer-paper': {
-            boxSizing: 'border-box',
-            width: drawerWidth,
-            bgcolor: '#f8f9fa',
-            top: '64px',
-            height: 'calc(100% - 64px)'
-          },
-        }}
-      >
-        {drawer}
-      </Drawer>
+    <>
+      {/* Mobile Backdrop */}
+      {mobileOpen && (
+        <div 
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] lg:hidden"
+          onClick={onClose}
+        />
+      )}
 
-      {/* Desktop drawer */}
-      <Drawer
-        variant="permanent"
-        sx={{
-          display: { xs: 'none', sm: 'block' },
-          '& .MuiDrawer-paper': {
-            boxSizing: 'border-box',
-            width: drawerWidth,
-            bgcolor: '#f8f9fa',
-            borderRight: '1px solid #e0e0e0',
-            boxShadow: 'none',
-            top: 0,
-            height: '100%',
-            transition: theme.transitions.create('width', {
-              easing: theme.transitions.easing.sharp,
-              duration: theme.transitions.duration.enteringScreen,
-            }),
-            overflowX: 'hidden'
-          },
-        }}
-        open
+      {/* Sidebar Container */}
+      <aside
+        className={cn(
+          "fixed top-0 left-0 h-full z-[70] transition-all duration-300 transform lg:translate-x-0",
+          collapsed ? "w-20" : "w-72",
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        )}
       >
-        {drawer}
-      </Drawer>
-    </Box>
+        {SidebarContent}
+      </aside>
+    </>
   );
 };
 

@@ -1,19 +1,21 @@
 // controllers/projetController.js
-const { Projet, Agent, Historique } = require('../models');
+const { Projet, Agent, Historique, Affectation, Materiel, EtatMateriel } = require('../models');
 
 // Récupérer tous les projets
 exports.getAllProjets = async (req, res) => {
   try {
     const queryOptions = {
-      order: [['createdAt', 'DESC']]
+      order: [['createdAt', 'DESC']],
+      include: [
+        { model: Agent, as: 'agents', attributes: ['id', 'nom', 'prenom', 'matricule'] }
+      ]
     };
 
     if (req.serviceFilter) {
-      queryOptions.where = { service: req.serviceFilter.service };
+      queryOptions.where = req.serviceFilter;
     }
 
     const projets = await Projet.findAll(queryOptions);
-
     const cleanedProjets = projets.map(projet => projet.get({ plain: true }));
     res.json(cleanedProjets);
   } catch (error) {
@@ -22,27 +24,45 @@ exports.getAllProjets = async (req, res) => {
   }
 };
 
-// Récupérer un projet par ID - AVEC RECHERCHE MANUELLE DES AGENTS
+// Récupérer un projet par ID — AVEC AGENTS + MATÉRIELS DYNAMIQUES
 exports.getProjetById = async (req, res) => {
   try {
-    // 1. Récupérer le projet
-    const projet = await Projet.findByPk(req.params.id);
-
-    if (!projet) {
-      return res.status(404).json({ message: 'Projet non trouvé' });
+    const where = { id: req.params.id };
+    if (req.serviceFilter) {
+      Object.assign(where, req.serviceFilter);
     }
+    
+    const projet = await Projet.findOne({ where });
+    if (!projet) return res.status(404).json({ message: 'Projet non trouvé' });
 
-    // 2. Récupérer les agents de ce projet manuellement
+    // Agents affectés à ce projet (via table agents.projet_id)
     const agents = await Agent.findAll({
       where: { projet_id: req.params.id },
-      attributes: ['id', 'nom', 'prenom', 'matricule', 'email', 'telephone']
+      attributes: ['id', 'nom', 'prenom', 'matricule', 'email', 'telephone', 'service']
     });
 
-    // 3. Combiner les données
+    const { Marque, TypeMateriel } = require('../models');
+    // Affectations en cours pour ce projet (matériels + agents dynamiques)
+    const affectationsEnCours = await Affectation.findAll({
+      where: { projet_id: req.params.id, statut: 'en_cours' },
+      include: [
+        { 
+          model: Materiel, 
+          attributes: ['id', 'libelle', 'numero_serie'],
+          include: [
+            { model: Marque, attributes: ['id', 'nom'] },
+            { model: TypeMateriel, attributes: ['id', 'nom'] }
+          ]
+        },
+        { model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule'] },
+        { model: EtatMateriel, as: 'etatSortie', attributes: ['id', 'libelle', 'couleur'], required: false }
+      ]
+    });
+
     const cleanedProjet = projet.get({ plain: true });
     cleanedProjet.agents = agents;
+    cleanedProjet.affectations = affectationsEnCours.map(a => a.get({ plain: true }));
 
-    console.log(`Projet ${req.params.id} avec ${agents.length} agents:`, cleanedProjet);
     res.json(cleanedProjet);
   } catch (error) {
     console.error('Erreur récupération projet:', error);
@@ -129,6 +149,15 @@ exports.updateProjet = async (req, res) => {
       updateData.date_fin = today;
     }
 
+    // Libérer les agents et clôturer les affectations si le projet n'est plus en cours
+    if (['termine', 'annule', 'suspendu'].includes(updateData.statut)) {
+      await Agent.update({ projet_id: null }, { where: { projet_id: req.params.id } });
+      await Affectation.update(
+        { statut: 'termine', date_retour: new Date() },
+        { where: { projet_id: req.params.id, statut: 'en_cours' } }
+      );
+    }
+
     await projet.update(updateData);
 
     // Calculer les modifications
@@ -175,27 +204,24 @@ exports.deleteProjet = async (req, res) => {
       return res.status(404).json({ message: 'Projet non trouvé' });
     }
 
-    // Vérifier les agents
-    const agentsCount = await Agent.count({ where: { projet_id: req.params.id } });
-    if (agentsCount > 0) {
-      return res.status(400).json({
-        message: 'Impossible de supprimer ce projet car il a des agents affectés',
-        details: `${agentsCount} agent(s) lié(s) à ce projet`
-      });
-    }
+    // Nettoyage automatique des dépendances pour permettre la suppression
+    const { Affectation, Materiel, PvReception, Historique } = require('../models');
 
-    // Vérifier les autres dépendances
-    const { Affectation, Materiel, PvReception } = require('../models');
+    // 1. Détacher les agents du projet
+    await Agent.update({ projet_id: null }, { where: { projet_id: req.params.id } });
 
-    const affectationsCount = await Affectation.count({ where: { projet_id: req.params.id } });
-    const materielsCount = await Materiel.count({ where: { id_projet: req.params.id } });
-    const pvCount = await PvReception.count({ where: { projet_id: req.params.id } });
+    // 2. Détacher les affectations du projet
+    await Affectation.update({ projet_id: null }, { where: { projet_id: req.params.id } });
 
-    if (affectationsCount > 0 || materielsCount > 0 || pvCount > 0) {
-      return res.status(400).json({
-        message: 'Impossible de supprimer ce projet car il est utilisé ailleurs'
-      });
-    }
+    // 3. Détacher les matériels du projet
+    await Materiel.update({ id_projet: null }, { where: { id_projet: req.params.id } });
+
+    // 4. Détacher les PV du projet
+    await PvReception.update({ projet_id: null }, { where: { projet_id: req.params.id } });
+
+    // 5. Détacher l'historique (pour éviter les erreurs de clé étrangère)
+    await Historique.update({ ancien_projet_id: null }, { where: { ancien_projet_id: req.params.id } });
+    await Historique.update({ nouvel_projet_id: null }, { where: { nouvel_projet_id: req.params.id } });
 
     // Créer une trace dans l'historique avant de supprimer
     try {

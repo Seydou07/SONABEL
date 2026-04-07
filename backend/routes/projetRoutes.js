@@ -11,6 +11,6 @@ router.get('/:id', filterByService, projetController.getProjetById);
 
 router.post('/', authorize('admin', 'manager', 'user'), projetController.createProjet);
 router.put('/:id', authorize('admin', 'manager'), projetController.updateProjet);
-router.delete('/:id', authorize('admin', 'manager'), projetController.deleteProjet);
+router.delete('/:id', admin, projetController.deleteProjet);
 
 module.exports = router;

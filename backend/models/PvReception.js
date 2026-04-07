@@ -35,6 +35,22 @@ const PvReception = sequelize.define('PvReception', {
   projet_id: {
     type: DataTypes.INTEGER,
     allowNull: true
+  },
+  agent_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  agent_nom: {
+    type: DataTypes.STRING(255),
+    allowNull: true
+  },
+  projet_nom: {
+    type: DataTypes.STRING(255),
+    allowNull: true
+  },
+  service: {
+    type: DataTypes.STRING(100),
+    allowNull: true
   }
 }, {
   tableName: 'pv_reception',

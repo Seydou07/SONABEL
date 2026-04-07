@@ -10,36 +10,55 @@ const Affectation = sequelize.define('Affectation', {
   },
   materiel_id: {
     type: DataTypes.INTEGER,
-    allowNull: false,
-    references: {
-      model: 'materiels',
-      key: 'id'
-    }
+    allowNull: true,
+    references: { model: 'materiels', key: 'id' }
   },
   agent_id: {
     type: DataTypes.INTEGER,
-    allowNull: false,
-    references: {
-      model: 'agents',
-      key: 'id'
-    }
+    allowNull: true,
+    references: { model: 'agents', key: 'id' }
   },
-  // projet_id supprimé - le projet vient de l'agent maintenant
+  projet_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: { model: 'projets', key: 'id' }
+  },
   date_affectation: {
     type: DataTypes.DATEONLY,
     allowNull: false,
     defaultValue: DataTypes.NOW
   },
-  projet_id: {
+  date_retour: {
+    type: DataTypes.DATEONLY,
+    allowNull: true,
+    comment: 'Date de retour prévue'
+  },
+  date_retour_effective: {
+    type: DataTypes.DATEONLY,
+    allowNull: true,
+    comment: 'Date réelle de retour (check-in validé)'
+  },
+  etat_sortie: {
     type: DataTypes.INTEGER,
     allowNull: true,
-    references: {
-      model: 'projets',
-      key: 'id'
-    }
+    references: { model: 'etat_materiel', key: 'id' },
+    comment: 'État physique du matériel au check-out'
   },
-  date_retour: {
-    type: DataTypes.DATEONLY
+  etat_retour: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: { model: 'etat_materiel', key: 'id' },
+    comment: 'État physique du matériel au check-in'
+  },
+  destination_retour: {
+    type: DataTypes.STRING(100),
+    allowNull: true,
+    comment: 'Destination après retour: Magasin, autre projet...'
+  },
+  commentaire_retour: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+    comment: 'Commentaire au moment du check-in'
   },
   statut: {
     type: DataTypes.ENUM('en_cours', 'termine', 'annule'),

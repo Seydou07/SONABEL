@@ -1,411 +1,330 @@
-// pages/projets/ProjetModal.jsx
+// pages/projets/ProjetModal.jsx — Vue détaillée avec agents + matériels dynamiques
 import React, { useState, useEffect } from 'react';
-import {
-  Box,
-  TextField,
-  MenuItem,
-  FormControl,
-  InputLabel,
-  Select,
-  FormHelperText,
-  Divider,
-  Typography,
-  Grid,
-  Paper,
-  Chip,
-  List,
-  ListItem,
-  ListItemText,
-  ListItemIcon,
-  Avatar,
-  CircularProgress
-} from '@mui/material';
-import AssignmentIcon from '@mui/icons-material/Assignment';
-import DateRangeIcon from '@mui/icons-material/DateRange';
-import DescriptionIcon from '@mui/icons-material/Description';
-import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
-import PersonIcon from '@mui/icons-material/Person';
-import EmailIcon from '@mui/icons-material/Email';
-import PhoneIcon from '@mui/icons-material/Phone';
-import BadgeIcon from '@mui/icons-material/Badge';
-import BusinessIcon from '@mui/icons-material/Business';
-import projetService from '../../services/projetService';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Calendar, DollarSign, Building, Users, Package, User, XCircle } from 'lucide-react';
+import api from '../../services/api';
 
-const ProjetModal = ({ mode, initialData }) => {
+const ProjetModal = ({ open, onClose, initialData, mode, onSave }) => {
   const [formData, setFormData] = useState({
-    nom: '',
-    description: '',
-    date_debut: '',
-    date_fin: '',
-    statut: 'en_cours',
-    budget: '',
-    service: ''
+    nom: '', description: '', date_debut: '', date_fin: '',
+    statut: 'en_cours', budget: '', service: ''
   });
-  const [projetComplet, setProjetComplet] = useState(null);
-  const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
+  const [projetDetail, setProjetDetail] = useState(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
 
   useEffect(() => {
-    if (mode === 'view' && initialData?.id) {
-      // Charger les détails complets du projet (avec les agents)
-      const loadProjetDetails = async () => {
-        setLoading(true);
-        try {
-          const data = await projetService.getById(initialData.id);
-          setProjetComplet(data);
-          setFormData({
-            nom: data.nom || '',
-            description: data.description || '',
-            date_debut: data.date_debut ? data.date_debut.split('T')[0] : '',
-            date_fin: data.date_fin ? data.date_fin.split('T')[0] : '',
-            statut: data.statut || 'en_cours',
-            budget: data.budget || '',
-            service: data.service || ''
-          });
-        } catch (error) {
-          console.error('Erreur chargement projet:', error);
-        } finally {
-          setLoading(false);
-        }
-      };
-      loadProjetDetails();
-    } else if (initialData) {
+    if (initialData && mode !== 'add') {
       setFormData({
-        nom: initialData.nom || '',
-        description: initialData.description || '',
-        date_debut: initialData.date_debut ? initialData.date_debut.split('T')[0] : '',
-        date_fin: initialData.date_fin ? initialData.date_fin.split('T')[0] : '',
-        statut: initialData.statut || 'en_cours',
-        budget: initialData.budget || '',
+        nom: initialData.nom || '', description: initialData.description || '',
+        date_debut: initialData.date_debut || '', date_fin: initialData.date_fin || '',
+        statut: initialData.statut || 'en_cours', budget: initialData.budget || '',
         service: initialData.service || ''
       });
+      if (mode === 'view' && initialData.id) loadProjetDetail(initialData.id);
+    } else {
+      resetForm();
+      setProjetDetail(null);
     }
-  }, [mode, initialData]);
+  }, [initialData, mode]);
+
+  const loadProjetDetail = async (id) => {
+    setLoadingDetail(true);
+    try {
+      const res = await api.get(`/projets/${id}`);
+      setProjetDetail(res.data);
+    } catch (e) { console.error('Erreur chargement détails projet:', e); }
+    finally { setLoadingDetail(false); }
+  };
+
+  const resetForm = () => {
+    setFormData({ nom: '', description: '', date_debut: '', date_fin: '', statut: 'en_cours', budget: '', service: '' });
+    setErrors({});
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: '' }));
-    }
+    setFormData(p => ({ ...p, [name]: value }));
+    if (errors[name]) setErrors(p => ({ ...p, [name]: '' }));
   };
 
-  const isReadOnly = mode === 'view';
-
-  const statuts = [
-    { value: 'en_cours', label: 'En cours', color: '#3b82f6' },
-    { value: 'termine', label: 'Terminé', color: '#10b981' },
-    { value: 'suspendu', label: 'Suspendu', color: '#f59e0b' },
-    { value: 'annule', label: 'Annulé', color: '#ef4444' }
-  ];
-
-  const handleStatutChange = (e) => {
-    const newStatut = e.target.value;
-    const updates = { statut: newStatut };
-
-    // Si on passe à 'termine', on met la date de fin à aujourd'hui si elle n'est pas déjà renseignée
-    if (newStatut === 'termine' && !formData.date_fin) {
-      updates.date_fin = new Date().toISOString().split('T')[0];
-    }
-
-    setFormData(prev => ({ ...prev, ...updates }));
+  const validateForm = () => {
+    const e = {};
+    if (!formData.nom.trim()) e.nom = 'Le nom est requis';
+    if (!formData.date_debut) e.date_debut = 'Requise';
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
-  const getStatutInfo = (statut) => {
-    const statutInfo = statuts.find(s => s.value === statut);
-    return statutInfo || { label: statut || '—', color: '#999' };
+  const handleSubmit = async () => {
+    if (!validateForm()) return;
+    if (onSave) await onSave(formData);
+    onClose();
   };
 
-  if (loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
+  const getStatutStyle = (s) => {
+    const m = {
+      'en_cours': { label: 'En cours', bg: 'bg-fleet/10', text: 'text-fleet' },
+      'termine': { label: 'Terminé', bg: 'bg-green-100', text: 'text-green-700' },
+      'suspendu': { label: 'Suspendu', bg: 'bg-amber-100', text: 'text-amber-700' },
+      'annule': { label: 'Annulé', bg: 'bg-red-100', text: 'text-red-700' }
+    };
+    return m[s] || { label: s, bg: 'bg-slate-100', text: 'text-slate-600' };
+  };
 
-  // Mode AFFICHAGE (vue détaillée)
+  // ─── VIEW MODE ─────────────────────────────────────────
   if (mode === 'view') {
-    const statutInfo = getStatutInfo(formData.statut);
-    const agents = projetComplet?.agents || [];
+    const detail = projetDetail || initialData;
+    const agents = detail?.agents || [];
+    const affectations = detail?.affectations || [];
+    const statut = getStatutStyle(formData.statut);
 
     return (
-      <Box sx={{ mt: 1 }}>
-        {/* Informations générales */}
-        <Paper elevation={0} sx={{ p: 3, mb: 3, bgcolor: '#f9f9f9', borderRadius: 3 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-            <AssignmentIcon sx={{ color: '#006400', fontSize: 28, mr: 1.5 }} />
-            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
-              Détails du projet
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 3 }} />
+      <Dialog.Root open={open} onOpenChange={onClose}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 bg-slate-950/20 backdrop-blur-sm z-[99999]" />
+          <Dialog.Content className="fixed top-1/2 left-[calc(50%+144px)] transform -translate-x-1/2 -translate-y-1/2 max-w-3xl w-[90%] md:w-full bg-white dark:bg-slate-950 rounded-[2.5rem] shadow-2xl overflow-hidden z-[100000] flex flex-col max-h-[90vh] border border-slate-100 dark:border-slate-800">
+            {/* Header - Compact h-14 */}
+            <div className="sticky top-0 z-50 bg-fleet text-white h-14 shrink-0 flex items-center justify-between px-8">
+              <Dialog.Title className="text-[11px] font-black uppercase tracking-[0.25em] flex items-center gap-3">
+                <Building className="w-4 h-4" /> Fiche Projet
+              </Dialog.Title>
+              <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full text-white transition-all">
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
 
-          <Grid container spacing={3}>
-            <Grid item xs={12}>
-              <Typography variant="h5" sx={{ fontWeight: 700, color: '#1e293b' }}>
-                {formData.nom || '—'}
-              </Typography>
-              <Typography variant="body1" color="text.secondary" sx={{ mt: 1 }}>
-                {formData.description || 'Aucune description'}
-              </Typography>
-            </Grid>
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-4">
+              {/* Project Hero */}
+              <div className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xl font-black text-slate-900 uppercase tracking-wide">{formData.nom || '—'}</p>
+                    <p className="text-[11px] font-black text-slate-400 uppercase tracking-widest mt-0.5">{formData.service || 'Service non défini'}</p>
+                  </div>
+                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${statut.bg} ${statut.text}`}>
+                    {statut.label}
+                  </span>
+                </div>
+              </div>
 
-            <Grid item xs={12} sm={4}>
-              <Typography variant="body2" color="text.secondary" gutterBottom>
-                Statut
-              </Typography>
-              <Chip
-                label={statutInfo.label}
-                size="small"
-                sx={{
-                  bgcolor: `${statutInfo.color}20`,
-                  color: statutInfo.color,
-                  fontWeight: 600,
-                  fontSize: '0.85rem',
-                  height: 28
-                }}
-              />
-            </Grid>
+              {/* Description */}
+              {formData.description && (
+                <div className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
+                  <h3 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3 flex items-center gap-2">
+                    <div className="w-1 h-3 bg-fleet rounded-full" />Description
+                  </h3>
+                  <p className="text-sm font-medium text-slate-700 leading-relaxed">{formData.description}</p>
+                </div>
+              )}
 
-            <Grid item xs={12} sm={4}>
-              <Typography variant="body2" color="text.secondary" gutterBottom>
-                Budget
-              </Typography>
-              <Typography variant="body1" sx={{ fontWeight: 500, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <AttachMoneyIcon sx={{ fontSize: 20, color: '#006400' }} />
-                {formData.budget ? `${parseFloat(formData.budget).toLocaleString('fr-FR')} FCFA` : '—'}
-              </Typography>
-            </Grid>
+              {/* Planning & Budget */}
+              <div className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
+                <h3 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-4 flex items-center gap-2">
+                  <div className="w-1 h-3 bg-fleet rounded-full" />Planning & Budget
+                </h3>
+                <div className="grid grid-cols-3 gap-5">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-lg bg-fleet/10 flex items-center justify-center shrink-0">
+                      <Calendar className="w-4 h-4 text-fleet" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Début</p>
+                      <p className="text-sm font-bold text-slate-900">{formData.date_debut ? new Date(formData.date_debut).toLocaleDateString('fr-FR') : '—'}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-lg bg-red-50 flex items-center justify-center shrink-0">
+                      <Calendar className="w-4 h-4 text-red-500" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Fin</p>
+                      <p className="text-sm font-bold text-slate-900">{formData.date_fin ? new Date(formData.date_fin).toLocaleDateString('fr-FR') : '—'}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-lg bg-amber-50 flex items-center justify-center shrink-0">
+                      <DollarSign className="w-4 h-4 text-amber-500" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Budget</p>
+                      <p className="text-sm font-bold text-slate-900">{formData.budget ? `${parseFloat(formData.budget).toLocaleString('fr-FR')} FCFA` : '—'}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
 
-            <Grid item xs={12} sm={4}>
-              <Typography variant="body2" color="text.secondary" gutterBottom>
-                Service
-              </Typography>
-              <Typography variant="body1" sx={{ fontWeight: 500, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <BusinessIcon sx={{ fontSize: 20, color: '#006400' }} />
-                {formData.service || '—'}
-              </Typography>
-            </Grid>
+              {/* AGENTS Section */}
+              <div className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
+                <h3 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-4 flex items-center gap-2">
+                  <div className="w-1 h-3 bg-fleet rounded-full" />
+                  <Users className="w-3 h-3" /> Agents ({agents.length})
+                </h3>
+                {agents.length > 0 ? (
+                  <div className="space-y-2">
+                    {agents.map(agent => (
+                      <div key={agent.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+                        <div className="w-9 h-9 rounded-lg bg-fleet/10 flex items-center justify-center shrink-0">
+                          <User className="w-4 h-4 text-fleet" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-slate-900">{agent.nom} {agent.prenom}</p>
+                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{agent.matricule} {agent.service ? `• ${agent.service}` : ''}</p>
+                        </div>
+                        {agent.telephone && <span className="text-xs text-slate-400 shrink-0">{agent.telephone}</span>}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                    <p className="text-sm text-slate-400">Aucun agent affecté</p>
+                  </div>
+                )}
+              </div>
 
-            <Grid item xs={12} sm={4}>
-              <Typography variant="body2" color="text.secondary" gutterBottom>
-                Période
-              </Typography>
-              <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                {formData.date_debut ? new Date(formData.date_debut).toLocaleDateString('fr-FR') : '—'} au {formData.date_fin ? new Date(formData.date_fin).toLocaleDateString('fr-FR') : '—'}
-              </Typography>
-            </Grid>
-          </Grid>
-        </Paper>
+              {/* MATÉRIELS Section */}
+              <div className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
+                <h3 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-4 flex items-center gap-2">
+                  <div className="w-1 h-3 bg-fleet rounded-full" />
+                  <Package className="w-3 h-3" /> Matériels affectés ({affectations.length})
+                </h3>
+                {affectations.length > 0 ? (
+                  <div className="space-y-2">
+                    {affectations.map(aff => (
+                      <div key={aff.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+                        <div className="w-9 h-9 rounded-lg bg-fleet/10 flex items-center justify-center shrink-0">
+                          <Package className="w-4 h-4 text-fleet" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-slate-900">{aff.Materiel?.libelle || '—'}</p>
+                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">SN: {aff.Materiel?.numero_serie || '—'}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-[10px] font-bold text-slate-500">{aff.Agent ? `${aff.Agent.nom} ${aff.Agent.prenom}` : '—'}</p>
+                          {aff.etatSortie && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase mt-0.5"
+                              style={{ backgroundColor: `${aff.etatSortie.couleur || '#999'}20`, color: aff.etatSortie.couleur || '#999' }}>
+                              {aff.etatSortie.libelle}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                    <p className="text-sm text-slate-400">Aucun matériel affecté</p>
+                  </div>
+                )}
+              </div>
+            </div>
 
-        {/* Liste des agents affectés */}
-        <Paper elevation={0} sx={{ p: 3, bgcolor: '#f9f9f9', borderRadius: 3 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-            <PersonIcon sx={{ color: '#006400', fontSize: 28, mr: 1.5 }} />
-            <Typography variant="h6" sx={{ fontWeight: 600, color: '#006400' }}>
-              Agents affectés ({agents.length})
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 3 }} />
-
-          {agents.length > 0 ? (
-            <List sx={{ width: '100%' }}>
-              {agents.map((agent, index) => (
-                <React.Fragment key={agent.id}>
-                  <ListItem alignItems="flex-start" sx={{ px: 0, py: 2 }}>
-                    <ListItemIcon>
-                      <Avatar sx={{ bgcolor: '#006400', width: 40, height: 40 }}>
-                        {agent.nom?.charAt(0)}{agent.prenom?.charAt(0)}
-                      </Avatar>
-                    </ListItemIcon>
-                    <ListItemText
-                      primary={agent.nom + " " + agent.prenom}
-                      secondary={
-                        <Box component="div" sx={{ mt: 1, display: 'block' }}>
-                          <Box component="div" sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-                            <Box component="div" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                              <BadgeIcon sx={{ fontSize: 16, color: '#666' }} />
-                              {agent.matricule || '—'}
-                            </Box>
-                            <Box component="div" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                              <EmailIcon sx={{ fontSize: 16, color: '#666' }} />
-                              {agent.email || '—'}
-                            </Box>
-                            <Box component="div" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                              <PhoneIcon sx={{ fontSize: 16, color: '#666' }} />
-                              {agent.telephone || '—'}
-                            </Box>
-                          </Box>
-                        </Box>
-                      }
-                      secondaryTypographyProps={{ component: 'div' }}
-                    />
-                  </ListItem>
-                  {index < agents.length - 1 && <Divider variant="inset" component="li" />}
-                </React.Fragment>
-              ))}
-            </List>
-          ) : (
-            <Typography variant="body1" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
-              Aucun agent affecté à ce projet
-            </Typography>
-          )}
-        </Paper>
-
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center' }}>
-          Fiche en lecture seule
-        </Typography>
-      </Box>
+            {/* Footer */}
+            <div className="shrink-0 p-4 bg-white border-t border-slate-100 flex items-center justify-end px-6">
+              <button onClick={onClose} className="h-9 rounded-xl px-6 font-bold text-slate-500 border border-slate-200 text-[11px] uppercase tracking-widest hover:bg-slate-50 transition-all">
+                Fermer
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     );
   }
 
-  // Mode ajout / édition (formulaire complet)
+  // ─── ADD / EDIT MODE ───────────────────────────────────
   return (
-    <Box>
-      {/* Section 1 - Informations générales */}
-      <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <AssignmentIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Informations générales
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 3 }} />
-
-        <Grid container spacing={2}>
-          <Grid item xs={12}>
-            <TextField
-              fullWidth
-              label="Nom du projet *"
-              name="nom"
-              value={formData.nom}
-              onChange={handleChange}
-              error={!!errors.nom}
-              helperText={errors.nom}
-              disabled={isReadOnly}
-              required
-              size="small"
-            />
-          </Grid>
-          <Grid item xs={12}>
-            <TextField
-              fullWidth
-              label="Description"
-              name="description"
-              value={formData.description}
-              onChange={handleChange}
-              disabled={isReadOnly}
-              size="small"
-              multiline
-              rows={3}
-            />
-          </Grid>
-          <Grid item xs={12}>
-            <TextField
-              fullWidth
-              label="Service"
-              name="service"
-              value={formData.service}
-              onChange={handleChange}
-              disabled={isReadOnly}
-              size="small"
-              placeholder="ex: SONABEL, DRH..."
-            />
-          </Grid>
-        </Grid>
-      </Paper>
-
-      {/* Section 2 - Dates */}
-      <Paper elevation={0} sx={{ p: 2, mb: 3, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <DateRangeIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Période du projet
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 3 }} />
-
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Date de début *"
-              name="date_debut"
-              type="date"
-              value={formData.date_debut}
-              onChange={handleChange}
-              error={!!errors.date_debut}
-              helperText={errors.date_debut}
-              disabled={isReadOnly}
-              required
-              InputLabelProps={{ shrink: true }}
-              size="small"
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Date de fin *"
-              name="date_fin"
-              type="date"
-              value={formData.date_fin}
-              onChange={handleChange}
-              error={!!errors.date_fin}
-              helperText={errors.date_fin}
-              disabled={isReadOnly}
-              required
-              InputLabelProps={{ shrink: true }}
-              size="small"
-            />
-          </Grid>
-        </Grid>
-      </Paper>
-
-      {/* Section 3 - Statut et budget */}
-      <Paper elevation={0} sx={{ p: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-          <AttachMoneyIcon sx={{ color: '#006400', mr: 1 }} />
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-            Informations financières
-          </Typography>
-        </Box>
-        <Divider sx={{ mb: 3 }} />
-
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <FormControl fullWidth size="small">
-              <InputLabel>Statut</InputLabel>
-              <Select
-                name="statut"
-                value={formData.statut}
-                onChange={handleStatutChange}
-                label="Statut"
-                disabled={isReadOnly}
+    <Dialog.Root open={open} onOpenChange={onClose}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 bg-slate-950/20 backdrop-blur-sm z-[99999]" />
+        <Dialog.Content className="fixed top-1/2 left-[calc(50%+144px)] transform -translate-x-1/2 -translate-y-1/2 max-w-3xl w-[90%] md:w-full bg-white dark:bg-slate-950 rounded-[2.5rem] shadow-2xl overflow-hidden z-[100000] flex flex-col max-h-[90vh] border border-slate-100 dark:border-slate-800">
+          {/* Header - Compact h-14 */}
+          <div className="sticky top-0 z-50 bg-fleet text-white h-14 shrink-0 flex items-center px-8">
+            <Dialog.Title className="text-[11px] font-black uppercase tracking-[0.25em] flex items-center gap-3 italic">
+              <Calendar className="w-5 h-5 italic" />
+              {mode === 'add' ? 'Ajouter un projet' : 'Modifier le projet'}
+            </Dialog.Title>
+          </div>
+          <div className="flex-1 overflow-y-auto no-scrollbar p-8 pt-6 space-y-6">
+            <div className="bg-slate-50/50 rounded-[2rem] border border-slate-100 p-6">
+              <h3 className="text-[9px] font-black uppercase tracking-[0.3em] text-fleet mb-5 flex items-center gap-2">
+                <div className="w-1 h-3 bg-fleet rounded-full" />Informations Stratégiques
+              </h3>
+              <div className="grid grid-cols-2 gap-5">
+                <div className="col-span-2 md:col-span-1">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Nom du projet *</label>
+                  <input type="text" name="nom" value={formData.nom} onChange={handleChange}
+                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all" placeholder="Ex: Déploiement Fibre Optique" />
+                  {errors.nom && <p className="text-red-500 text-[10px] font-bold mt-1.5 ml-1 italic">{errors.nom}</p>}
+                </div>
+                <div className="col-span-2 md:col-span-1">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Service / Département</label>
+                  <input type="text" name="service" value={formData.service} onChange={handleChange}
+                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all" placeholder="Ex: DSI, Logistique" />
+                </div>
+                <div className="col-span-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Description Détaillée</label>
+                  <textarea name="description" value={formData.description} onChange={handleChange} rows={3}
+                    className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-600 resize-none focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all leading-relaxed" placeholder="Objectifs et périmètre du projet..." />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Statut Initial</label>
+                  <select name="statut" value={formData.statut} onChange={handleChange}
+                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-slate-800 focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all appearance-none cursor-pointer uppercase tracking-tight italic">
+                    <option value="en_cours">En cours</option>
+                    <option value="termine">Terminé</option>
+                    <option value="suspendu">Suspendu</option>
+                    <option value="annule">Annulé</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div className="bg-slate-50/50 rounded-[2rem] border border-slate-100 p-6">
+              <h3 className="text-[9px] font-black uppercase tracking-[0.3em] text-fleet mb-5 flex items-center gap-2">
+                <div className="w-1 h-3 bg-fleet rounded-full" />Planning & Budgetisation
+              </h3>
+              <div className="grid grid-cols-2 gap-5">
+                <div>
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Date de lancement *</label>
+                  <input type="date" name="date_debut" value={formData.date_debut} onChange={handleChange}
+                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all" />
+                  {errors.date_debut && <p className="text-red-500 text-[10px] font-bold mt-1.5 ml-1 italic">{errors.date_debut}</p>}
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Échéance prévue</label>
+                  <input type="date" name="date_fin" value={formData.date_fin} onChange={handleChange}
+                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all" />
+                </div>
+                <div className="col-span-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Budget Total (FCFA)</label>
+                  <div className="relative">
+                     <input type="number" name="budget" value={formData.budget} onChange={handleChange}
+                       className="w-full pl-4 pr-12 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-fleet focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all" placeholder="0" />
+                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] font-black text-slate-300 uppercase italic">FCFA</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="shrink-0 p-6 bg-white border-t border-slate-50 px-8">
+            <div className="flex justify-end gap-3">
+              <button 
+                onClick={onClose} 
+                className="h-9 rounded-full px-8 font-black text-slate-400 border border-slate-100 text-[10px] uppercase tracking-widest hover:bg-slate-50 transition-all active:scale-95"
               >
-                {statuts.map((s) => (
-                  <MenuItem key={s.value} value={s.value}>
-                    {s.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Budget (FCFA)"
-              name="budget"
-              type="number"
-              value={formData.budget}
-              onChange={handleChange}
-              disabled={isReadOnly}
-              size="small"
-            />
-          </Grid>
-        </Grid>
-      </Paper>
-    </Box>
+                Annuler
+              </button>
+              <button 
+                onClick={handleSubmit} 
+                className="h-9 rounded-full px-10 bg-fleet text-white font-black text-[10px] uppercase tracking-widest hover:-translate-y-0.5 transition-all shadow-lg shadow-fleet/20 active:scale-95"
+              >
+                Enregistrer
+              </button>
+            </div>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };
 

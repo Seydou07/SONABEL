@@ -1,12 +1,13 @@
 // services/pvService.js
 import api from './api';
 
-const API_BASE = 'http://localhost:3001/api';
+const API_BASE = process.env.REACT_APP_API_URL ? `${process.env.REACT_APP_API_URL}/api` : 'http://localhost:3001/api';
 
 const pvService = {
   // Récupérer tous les PV
-  getAll: async () => {
-    const response = await api.get('/pv');
+  getAll: async (service) => {
+    const url = service && service !== 'ALL' ? `/pv?service=${service}` : '/pv';
+    const response = await api.get(url);
     return response.data;
   },
 
@@ -26,7 +27,9 @@ const pvService = {
     if (data.date_reception) formData.append('date_reception', data.date_reception);
     if (data.lieu) formData.append('lieu', data.lieu);
     if (data.observations) formData.append('observations', data.observations);
+    if (data.agent_id) formData.append('agent_id', data.agent_id);
     if (data.projet_id) formData.append('projet_id', data.projet_id);
+    if (data.service) formData.append('service', data.service);
 
     // Ajouter le fichier s'il existe
     if (data.fichier instanceof File) {
@@ -48,7 +51,9 @@ const pvService = {
     if (data.date_reception) formData.append('date_reception', data.date_reception);
     if (data.lieu !== undefined) formData.append('lieu', data.lieu || '');
     if (data.observations !== undefined) formData.append('observations', data.observations || '');
+    if (data.agent_id !== undefined) formData.append('agent_id', data.agent_id || '');
     if (data.projet_id !== undefined) formData.append('projet_id', data.projet_id || '');
+    if (data.service !== undefined) formData.append('service', data.service || '');
 
     // Ajouter le nouveau fichier s'il existe
     if (data.fichier instanceof File) {
@@ -87,7 +92,7 @@ const pvService = {
   },
 
   // Récupérer les projets
-  getMarches: async () => {
+  getProjets: async () => {
     const response = await api.get('/projets');
     return response.data;
   }

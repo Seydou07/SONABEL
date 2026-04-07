@@ -1,42 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import {
   Box,
-  Button,
-  Paper,
-  Typography,
-  Tooltip,
   Snackbar,
   Alert,
-  InputAdornment,
-  TextField,
-  TablePagination,
-  Grid,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  Chip,
-  Divider
+  Chip
 } from '@mui/material';
-import { DataGrid } from '@mui/x-data-grid';
 import {
   Search as SearchIcon,
-  Refresh as RefreshIcon,
   Download as DownloadIcon,
-  SwapHoriz as SwapIcon,
-  Person as PersonIcon,
-  Computer as ComputerIcon,
-  Assignment as AssignmentIcon,
+  ArrowLeftRight as SwapIcon,
+  User as PersonIcon,
+  Monitor as ComputerIcon,
+  FileText as AssignmentIcon,
   History as HistoryIcon,
-  ArrowForward as ArrowForwardIcon,
-  Edit as EditIcon
-} from '@mui/icons-material';
+  ArrowRight as ArrowForwardIcon
+} from 'lucide-react';
 
+import { DataTable } from '../../components';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 
 import historiqueService from '../../services/historiqueService';
-import FormModal from '../../components/Modals/FormModal';
+import HistoriqueDetailModal from './HistoriqueDetailModal';
 
 const HistoriquePage = () => {
   const [historique, setHistorique] = useState([]);
@@ -56,12 +41,11 @@ const HistoriquePage = () => {
     setLoading(true);
     try {
       const data = await historiqueService.getAll();
-      // Trier par date la plus récente
       const sortedData = data.sort((a, b) => new Date(b.date_mouvement) - new Date(a.date_mouvement));
       setHistorique(sortedData);
       setFilteredHistorique(sortedData);
     } catch (error) {
-      showSnackbar('Erreur lors du chargement de l\'historique', 'error');
+      showSnackbar('Erreur lors du chargement', 'error');
       setHistorique([]);
       setFilteredHistorique([]);
     } finally {
@@ -88,18 +72,15 @@ const HistoriquePage = () => {
     }
 
     if (searchTerm.trim() !== '') {
+      const term = searchTerm.toLowerCase();
       filtered = filtered.filter(item =>
-        item.ancienAgent?.nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.ancienAgent?.prenom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.ancienAgent?.matricule?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.nouvelAgent?.nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.nouvelAgent?.prenom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.nouvelAgent?.matricule?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.type_mouvement?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.commentaire?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.Materiel?.libelle?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.Materiel?.numero_serie?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        buildDescription(item).toLowerCase().includes(searchTerm.toLowerCase())
+        item.ancienAgent?.nom?.toLowerCase().includes(term) ||
+        item.ancienAgent?.prenom?.toLowerCase().includes(term) ||
+        item.nouvelAgent?.nom?.toLowerCase().includes(term) ||
+        item.nouvelAgent?.prenom?.toLowerCase().includes(term) ||
+        item.Materiel?.libelle?.toLowerCase().includes(term) ||
+        item.Materiel?.numero_serie?.toLowerCase().includes(term) ||
+        buildDescription(item).toLowerCase().includes(term)
       );
     }
 
@@ -115,105 +96,36 @@ const HistoriquePage = () => {
     try {
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet('Historique');
-
-      // Configuration des colonnes
       worksheet.columns = [
         { header: 'DATE', key: 'date', width: 15 },
-        { header: 'HEURE', key: 'heure', width: 10 },
         { header: 'TYPE', key: 'type', width: 15 },
         { header: 'DESCRIPTION', key: 'description', width: 50 },
         { header: 'MATÉRIEL', key: 'materiel', width: 25 },
-        { header: 'N° SÉRIE', key: 'serie', width: 20 },
         { header: 'AGENT', key: 'agent', width: 25 },
-        { header: 'PROJET', key: 'projet', width: 20 },
         { header: 'COMMENTAIRE', key: 'commentaire', width: 35 }
       ];
-
-      // Style de l'en-tête
       const headerRow = worksheet.getRow(1);
       headerRow.height = 30;
       headerRow.eachCell((cell) => {
-        cell.font = { bold: true, color: { argb: 'FFFFFF' }, size: 11 };
-        cell.fill = {
-          type: 'pattern',
-          pattern: 'solid',
-          fgColor: { argb: '006400' } // Vert SONABEL
-        };
+        cell.font = { bold: true, color: { argb: 'FFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '003366' } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
-        cell.border = {
-          top: { style: 'thin' },
-          left: { style: 'thin' },
-          bottom: { style: 'thin' },
-          right: { style: 'thin' }
-        };
       });
-
-      // Ajout des données avec style
-      data.forEach((item, index) => {
-        const dateObj = new Date(item.date_mouvement);
-        const agent = item.nouvelAgent ?
-          `${item.nouvelAgent.nom} ${item.nouvelAgent.prenom || ''}` :
-          (item.ancienAgent ? `${item.ancienAgent.nom} ${item.ancienAgent.prenom || ''}` : '—');
-
-        const projet = item.nouvelProjet?.nom || item.ancienProjet?.nom || '—';
-
-        const row = worksheet.addRow({
-          date: dateObj.toLocaleDateString('fr-FR'),
-          heure: dateObj.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      data.forEach((item) => {
+        worksheet.addRow({
+          date: new Date(item.date_mouvement).toLocaleString('fr-FR'),
           type: getTypeLabel(item.type_mouvement).toUpperCase(),
           description: buildDescription(item),
           materiel: item.Materiel?.libelle || '—',
-          serie: item.Materiel?.numero_serie || '—',
-          agent: agent,
-          projet: projet,
+          agent: item.nouvelAgent ? `${item.nouvelAgent.nom} ${item.nouvelAgent.prenom}` : (item.ancienAgent ? `${item.ancienAgent.nom} ${item.ancienAgent.prenom}` : '—'),
           commentaire: item.commentaire || '—'
         });
-
-        // Style des lignes
-        row.height = 25;
-        row.alignment = { vertical: 'middle', wrapText: true };
-
-        // Alternance de couleur pour la lisibilité
-        if (index % 2 === 0) {
-          row.eachCell((cell) => {
-            cell.fill = {
-              type: 'pattern',
-              pattern: 'solid',
-              fgColor: { argb: 'F2F2F2' }
-            };
-          });
-        }
-
-        // Bordures pour toutes les cellules
-        row.eachCell((cell) => {
-          cell.border = {
-            top: { style: 'thin', color: { argb: 'E0E0E0' } },
-            left: { style: 'thin', color: { argb: 'E0E0E0' } },
-            bottom: { style: 'thin', color: { argb: 'E0E0E0' } },
-            right: { style: 'thin', color: { argb: 'E0E0E0' } }
-          };
-        });
       });
-
-      // Filtres automatiques
-      worksheet.autoFilter = {
-        from: 'A1',
-        to: 'I1',
-      };
-
-      // Figer la ligne d'en-tête
-      worksheet.views = [
-        { state: 'frozen', ySplit: 1 }
-      ];
-
-      // Génération et téléchargement
       const buffer = await workbook.xlsx.writeBuffer();
-      const filename = `Historique_Materiel_${new Date().toISOString().split('T')[0]}.xlsx`;
-      saveAs(new Blob([buffer]), filename);
-      showSnackbar('Export Excel réussi');
+      saveAs(new Blob([buffer]), `Historique_${new Date().toISOString().split('T')[0]}.xlsx`);
+      showSnackbar('Export réussi');
     } catch (error) {
-      console.error('Excel Export Error:', error);
-      showSnackbar('Erreur lors de l\'export Excel', 'error');
+      showSnackbar('Erreur export', 'error');
     }
   };
 
@@ -222,70 +134,33 @@ const HistoriquePage = () => {
       await generateExcelExport(filteredHistorique);
       return;
     }
-
     try {
       const blob = await historiqueService.export(format);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
-      a.download = `historique.${format}`;
-      document.body.appendChild(a);
-      a.click();
+      a.href = url; a.download = `historique.${format}`;
+      document.body.appendChild(a); a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      showSnackbar(`Export ${format.toUpperCase()} réussi`);
     } catch (error) {
-      showSnackbar('Erreur lors de l\'export', 'error');
+      showSnackbar('Erreur export', 'error');
     }
   };
 
-  const handleRefresh = () => {
-    loadHistorique();
-    showSnackbar('Historique actualisé');
-  };
-
-  // Construire une description lisible en français
   const buildDescription = (item) => {
-    const materiel = item.Materiel?.libelle || item.Materiel?.numero_serie || 'Matériel inconnu';
+    const materiel = item.Materiel?.libelle || item.Materiel?.numero_serie || 'Matériel';
     const ancien = item.ancienAgent ? `${item.ancienAgent.nom} ${item.ancienAgent.prenom || ''}`.trim() : null;
     const nouveau = item.nouvelAgent ? `${item.nouvelAgent.nom} ${item.nouvelAgent.prenom || ''}`.trim() : null;
-    const ancienProjet = item.ancienProjet?.nom || null;
-    const nouveauProjet = item.nouvelProjet?.nom || null;
-
+    
     switch (item.type_mouvement) {
-      case 'affectation':
-        if (ancien && nouveau) {
-          return `${materiel} transféré de ${ancien} à ${nouveau}`;
-        } else if (nouveau) {
-          return `${materiel} affecté à ${nouveau}`;
-        } else if (ancien) {
-          return `${materiel} retiré de ${ancien}`;
-        }
-        return `Affectation de ${materiel}`;
-
-      case 'desaffectation':
-        if (ancien) {
-          return `${materiel} désaffecté de ${ancien}`;
-        }
-        return `Désaffectation de ${materiel}`;
-
-      case 'transfert_projet':
-        if (ancienProjet && nouveauProjet) {
-          return `${materiel} transféré du projet ${ancienProjet} au projet ${nouveauProjet}`;
-        }
-        return `Transfert de projet pour ${materiel}`;
-
-      case 'agent':
-        return item.commentaire || 'Modification d\'agent';
-
-      case 'materiel':
-        return item.commentaire || `Modification du matériel ${materiel}`;
-
-      case 'projet':
-        return item.commentaire || 'Modification de projet';
-
-      default:
-        return item.commentaire || `Action sur ${materiel}`;
+      case 'affectation': return nouveau ? `${materiel} affecté à ${nouveau}` : `Affectation de ${materiel}`;
+      case 'desaffectation': return `Check-in: ${materiel} retourné au Magasin`;
+      case 'transfert_projet': return `${materiel} transféré entre projets`;
+      case 'agent': return `Modification des informations de l'agent`;
+      case 'projet': return `Mise à jour des paramètres du projet`;
+      case 'localisation': return `Modification du magasin/localisation`;
+      case 'materiel': return `Mise à jour de la fiche matériel: ${materiel}`;
+      default: return item.commentaire || `Action sur ${item.type_mouvement || 'équipement'}`;
     }
   };
 
@@ -296,13 +171,11 @@ const HistoriquePage = () => {
 
   const getTypeIcon = (type) => {
     switch (type) {
-      case 'affectation': return <SwapIcon fontSize="small" />;
-      case 'desaffectation': return <SwapIcon fontSize="small" />;
-      case 'agent': return <PersonIcon fontSize="small" />;
-      case 'materiel': return <ComputerIcon fontSize="small" />;
-      case 'projet': return <AssignmentIcon fontSize="small" />;
-      case 'retour': return <SwapIcon fontSize="small" />;
-      default: return <HistoryIcon fontSize="small" />;
+      case 'affectation': return <SwapIcon size={14} />;
+      case 'desaffectation': return <SwapIcon size={14} />;
+      case 'agent': return <PersonIcon size={14} />;
+      case 'materiel': return <ComputerIcon size={14} />;
+      default: return <HistoryIcon size={14} />;
     }
   };
 
@@ -310,10 +183,9 @@ const HistoriquePage = () => {
     switch (type) {
       case 'agent': return '#3b82f6';
       case 'materiel': return '#f59e0b';
-      case 'projet': return '#10b981';
-      case 'affectation': return '#8b5cf6';
-      case 'retour': return '#ef4444';
-      default: return '#999';
+      case 'affectation': return '#10b981';
+      case 'desaffectation': return '#ef4444';
+      default: return '#64748b';
     }
   };
 
@@ -321,496 +193,121 @@ const HistoriquePage = () => {
     switch (type) {
       case 'agent': return 'Agent';
       case 'materiel': return 'Matériel';
-      case 'projet': return 'Projet';
       case 'affectation': return 'Affectation';
-      case 'retour': return 'Retour';
-      default: return type || '—';
+      case 'desaffectation': return 'Retour';
+      default: return type || 'Action';
     }
   };
 
   const columns = [
     {
       field: 'date_mouvement',
-      headerName: 'Date',
-      width: 160,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        if (!params.value) return '—';
-        const date = new Date(params.value);
+      headerName: 'Date / Heure',
+      width: '150px',
+      renderCell: ({ row }) => {
+        const date = new Date(row.date_mouvement);
         return (
-          <Box>
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>
-              {date.toLocaleDateString('fr-FR')}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-            </Typography>
-          </Box>
+          <div className="flex flex-col">
+            <span className="text-sm font-black text-slate-900 italic tracking-tighter">{date.toLocaleDateString('fr-FR')}</span>
+            <span className="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em]">{date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+          </div>
         );
       }
     },
     {
       field: 'type_mouvement',
-      headerName: 'Type',
-      width: 140,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => (
-        <Chip
-          icon={getTypeIcon(params.value)}
-          label={getTypeLabel(params.value)}
-          size="small"
-          sx={{
-            bgcolor: `${getTypeColor(params.value)}15`,
-            color: getTypeColor(params.value),
-            fontWeight: 600,
-            fontSize: '0.7rem',
-            border: `1px solid ${getTypeColor(params.value)}30`,
-            '& .MuiChip-icon': {
-              color: getTypeColor(params.value)
-            }
-          }}
-        />
-      )
+      headerName: "Type d'Opération",
+      width: '180px',
+      renderCell: ({ row }) => {
+        const color = getTypeColor(row.type_mouvement);
+        return (
+          <div className="flex items-center gap-2">
+            <div className="w-1.5 h-3 rounded-full" style={{ backgroundColor: color }} />
+            <span className="text-[10px] font-black uppercase tracking-widest leading-none px-2 py-1 rounded-md border" style={{ backgroundColor: `${color}10`, color: color, borderColor: `${color}30` }}>
+              {getTypeLabel(row.type_mouvement)}
+            </span>
+          </div>
+        );
+      }
     },
     {
       field: 'description',
-      headerName: 'Description',
-      flex: 2,
-      minWidth: 300,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        const desc = buildDescription(params.row);
-        return (
-          <Box sx={{ py: 1 }}>
-            <Typography variant="body2" sx={{ fontWeight: 500, lineHeight: 1.4 }}>
-              {desc}
-            </Typography>
-            {params.row.commentaire && params.row.commentaire !== desc && (
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.3 }}>
-                {params.row.commentaire}
-              </Typography>
-            )}
-          </Box>
-        );
-      }
+      headerName: "Détails de l'Action",
+      width: '400px',
+      renderCell: ({ row }) => (
+        <div className="flex flex-col py-1 overflow-hidden">
+          <span className="text-xs font-black text-slate-700 uppercase tracking-tighter italic leading-tight truncate max-w-[400px]">{buildDescription(row)}</span>
+          {row.commentaire && <span className="text-[10px] font-bold text-slate-400 italic truncate max-w-[400px]">{row.commentaire}</span>}
+        </div>
+      )
     },
     {
       field: 'Materiel',
-      headerName: 'Matériel',
-      width: 180,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        if (!params.value) return <Typography variant="body2" color="text.secondary">—</Typography>;
-        return (
-          <Box>
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>
-              {params.value.libelle || '—'}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {params.value.numero_serie || ''}
-            </Typography>
-          </Box>
-        );
-      }
+      headerName: 'Matériel Associé',
+      width: '250px',
+      renderCell: ({ row }) => row.Materiel ? (
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center text-fleet border border-slate-100 shadow-sm"><ComputerIcon size={16} /></div>
+          <div className="flex flex-col">
+            <span className="text-[11px] font-black text-slate-900 leading-none mb-1 italic">{row.Materiel.libelle}</span>
+            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest leading-none">{row.Materiel.numero_serie}</span>
+          </div>
+        </div>
+      ) : <span className="text-[10px] font-black text-slate-300 uppercase italic">N/A</span>
     }
   ];
 
-  const typeOptions = [
-    { value: 'tous', label: 'Tous les types' },
-    { value: 'agent', label: 'Agents' },
-    { value: 'materiel', label: 'Matériels' },
-    { value: 'projet', label: 'Projets' },
-    { value: 'affectation', label: 'Affectations' },
-    { value: 'retour', label: 'Retours' }
-  ];
-
   return (
-    <Box sx={{ p: 3 }}>
-      {/* Filtres */}
-      <Paper sx={{ p: 2, mb: 3, borderRadius: 2 }}>
-        <Grid container spacing={2} alignItems="center">
-          <Grid size={{ xs: 12, md: 3 }}>
-            <TextField
-              fullWidth
-              variant="outlined"
-              placeholder="Rechercher..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon sx={{ color: '#2196f3' }} />
-                  </InputAdornment>
-                ),
-                sx: {
-                  borderRadius: 2,
-                  '& .MuiOutlinedInput-root': {
-                    '& fieldset': {
-                      borderColor: '#2196f3',
-                      borderWidth: '1px'
-                    },
-                    '&:hover fieldset': {
-                      borderColor: '#1976d2',
-                      borderWidth: '1px'
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: '#1976d2',
-                      borderWidth: '2px'
-                    }
-                  }
-                }
-              }}
-              size="small"
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 2 }}>
-            <FormControl fullWidth size="small">
-              <InputLabel>Type</InputLabel>
-              <Select
+    <>
+      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh' }}>
+        <DataTable
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder="Rechercher un événement..."
+          filters={
+            <div className="flex flex-wrap gap-2">
+                <select
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                label="Type"
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    '& fieldset': {
-                      borderColor: '#2196f3',
-                      borderWidth: '1px'
-                    },
-                    '&:hover fieldset': {
-                      borderColor: '#1976d2',
-                      borderWidth: '1px'
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: '#1976d2',
-                      borderWidth: '2px'
-                    }
-                  }
-                }}
-              >
-                {typeOptions.map((opt) => (
-                  <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 2 }}>
-            <TextField
-              fullWidth
-              label="Date début"
-              type="date"
-              value={dateDebut}
-              onChange={(e) => setDateDebut(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              size="small"
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 2 }}>
-            <TextField
-              fullWidth
-              label="Date fin"
-              type="date"
-              value={dateFin}
-              onChange={(e) => setDateFin(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              size="small"
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 3 }}>
-            <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
-              <Tooltip title="Actualiser">
-                <Button
-                  variant="outlined"
-                  onClick={handleRefresh}
-                  startIcon={<RefreshIcon />}
-                  size="small"
+                className="h-11 px-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold text-xs focus:ring-2 focus:ring-fleet/20 outline-none shadow-sm"
                 >
-                  Actualiser
-                </Button>
-              </Tooltip>
-              <Tooltip title="Export Excel (Pro)">
-                <Button
-                  variant="contained"
-                  onClick={() => handleExport('excel')}
-                  startIcon={<DownloadIcon />}
-                  size="small"
-                  sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005500' } }}
-                >
-                  Excel
-                </Button>
-              </Tooltip>
-              <Tooltip title="Exporter en CSV">
-                <Button
-                  variant="outlined"
-                  onClick={() => handleExport('csv')}
-                  startIcon={<DownloadIcon />}
-                  size="small"
-                >
-                  CSV
-                </Button>
-              </Tooltip>
-            </Box>
-          </Grid>
-        </Grid>
-      </Paper>
-
-      {/* Compteur */}
-      <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-        <HistoryIcon sx={{ color: '#006400', fontSize: 20 }} />
-        <Typography variant="body2" color="text.secondary">
-          {filteredHistorique.length} événement{filteredHistorique.length > 1 ? 's' : ''} dans l'historique
-        </Typography>
+                <option value="tous">Tous les types</option>
+                <option value="agent">Agents</option>
+                <option value="materiel">Matériels</option>
+                <option value="affectation">Affectations</option>
+                <option value="desaffectation">Retours</option>
+                </select>
+                <input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} className="h-11 px-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold text-xs focus:ring-2 focus:ring-fleet/20 outline-none shadow-sm" />
+                <input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} className="h-11 px-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold text-xs focus:ring-2 focus:ring-fleet/20 outline-none shadow-sm" />
+            </div>
+          }
+          primaryAction={{
+            label: "Export Excel",
+            onClick: () => handleExport('excel'),
+            icon: <DownloadIcon size={14} />
+          }}
+          columns={columns}
+          onRowClick={(row) => handleOpenDetail(row)}
+          data={filteredHistorique.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
+          loading={loading}
+          pagination={true}
+          currentPage={page}
+          totalPages={Math.ceil(filteredHistorique.length / rowsPerPage)}
+          rowsPerPage={rowsPerPage}
+          onPageChange={setPage}
+          onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
+        />
       </Box>
 
-      {/* Tableau */}
-      <Paper sx={{ width: '100%', borderRadius: 2, overflow: 'hidden' }}>
-        <DataGrid
-          rows={filteredHistorique.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
-          columns={columns}
-          rowCount={filteredHistorique.length}
-          loading={loading}
-          disableSelectionOnClick
-          disableColumnMenu={true}
-          disableColumnFilter={true}
-          disableColumnSelector={true}
-          disableDensitySelector={true}
-          hideFooter={true}
-          getRowId={(row) => row.id || Math.random()}
-          rowHeight={65}
-          onRowClick={(params) => handleOpenDetail(params.row)}
-          sx={{
-            border: 'none',
-            '& .MuiDataGrid-columnHeaders': {
-              bgcolor: '#f8f9fa',
-              borderBottom: '2px solid #e0e0e0',
-              minHeight: '48px !important'
-            },
-            '& .MuiDataGrid-columnHeader': {
-              '&:focus': { outline: 'none' },
-              '&:focus-within': { outline: 'none' }
-            },
-            '& .MuiDataGrid-cell': {
-              borderBottom: '1px solid #f0f0f0',
-              '&:focus': { outline: 'none' }
-            },
-            '& .MuiDataGrid-row:hover': {
-              bgcolor: '#f5f5f5',
-              cursor: 'pointer'
-            },
-            '& .MuiDataGrid-row': {
-              cursor: 'pointer'
-            }
-          }}
-          autoHeight
-        />
-
-        <Box sx={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          p: 2,
-          borderTop: '1px solid #e0e0e0',
-          bgcolor: '#f8f9fa'
-        }}>
-          <TablePagination
-            component="div"
-            count={filteredHistorique.length}
-            page={page}
-            onPageChange={(e, p) => setPage(p)}
-            rowsPerPage={rowsPerPage}
-            onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
-            rowsPerPageOptions={[10, 25, 50, 100]}
-            labelRowsPerPage=""
-            labelDisplayedRows={({ from, to, count }) => `${from}-${to} sur ${count}`}
-            sx={{
-              '& .MuiTablePagination-select': { borderRadius: 1 },
-              '& .MuiTablePagination-selectLabel': { display: 'none' },
-              '& .MuiTablePagination-displayedRows': { mb: 0 }
-            }}
-          />
-        </Box>
-      </Paper>
-
-      {/* Snackbar */}
-      {/* Modal Détails */}
-      <FormModal
+      <HistoriqueDetailModal
         open={detailModalOpen}
         onClose={() => setDetailModalOpen(false)}
-        title="Détails de l'événement"
-        maxWidth="sm"
-      >
-        {selectedEvent && (
-          <Box>
-            <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f8fafc', borderRadius: 2, border: '1px solid #e2e8f0' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                <HistoryIcon sx={{ color: '#006400', mr: 1 }} />
-                <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-                  Informations de l'événement
-                </Typography>
-              </Box>
-              <Box sx={{ mb: 2 }}>
-                <Typography variant="caption" color="text.secondary">Date et Heure</Typography>
-                <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                  {new Date(selectedEvent.date_mouvement).toLocaleString('fr-FR')}
-                </Typography>
-              </Box>
-              <Box sx={{ mb: 2 }}>
-                <Typography variant="caption" color="text.secondary">Type de mouvement</Typography>
-                <Box sx={{ mt: 0.5 }}>
-                  <Chip
-                    icon={getTypeIcon(selectedEvent.type_mouvement)}
-                    label={getTypeLabel(selectedEvent.type_mouvement)}
-                    size="small"
-                    sx={{
-                      bgcolor: `${getTypeColor(selectedEvent.type_mouvement)}15`,
-                      color: getTypeColor(selectedEvent.type_mouvement),
-                      fontWeight: 600
-                    }}
-                  />
-                </Box>
-              </Box>
-              <Box>
-                <Typography variant="caption" color="text.secondary">Description complète</Typography>
-                <Typography variant="body1" sx={{ fontWeight: 500, mt: 0.5 }}>
-                  {buildDescription(selectedEvent)}
-                </Typography>
-              </Box>
-            </Paper>
-
-            <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                <ComputerIcon sx={{ color: '#006400', mr: 1 }} />
-              </Box>
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 6 }}>
-                  <Typography variant="caption" color="text.secondary">Libellé</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>{selectedEvent.Materiel?.libelle || '—'}</Typography>
-                </Grid>
-                <Grid size={{ xs: 6 }}>
-                  <Typography variant="caption" color="text.secondary">N° de série</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>{selectedEvent.Materiel?.numero_serie || '—'}</Typography>
-                </Grid>
-              </Grid>
-            </Paper>
-
-            {(selectedEvent.ancienAgent || selectedEvent.nouvelAgent) && (
-              <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                  <PersonIcon sx={{ color: '#006400', mr: 1 }} />
-                  <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-                    Agents concernés
-                  </Typography>
-                </Box>
-                <Grid container spacing={2}>
-                  {selectedEvent.ancienAgent && (
-                    <Grid size={{ xs: 6 }}>
-                      <Typography variant="caption" color="text.secondary">Ancien Agent</Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                        {selectedEvent.ancienAgent.nom} {selectedEvent.ancienAgent.prenom}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {selectedEvent.ancienAgent.matricule}
-                      </Typography>
-                    </Grid>
-                  )}
-                  {selectedEvent.nouvelAgent && (
-                    <Grid size={{ xs: 6 }}>
-                      <Typography variant="caption" color="text.secondary">Nouvel Agent</Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                        {selectedEvent.nouvelAgent.nom} {selectedEvent.nouvelAgent.prenom}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {selectedEvent.nouvelAgent.matricule}
-                      </Typography>
-                    </Grid>
-                  )}
-                </Grid>
-              </Paper>
-            )}
-
-            {(selectedEvent.ancienProjet || selectedEvent.nouvelProjet) && (
-              <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#f9f9f9', borderRadius: 2 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                  <AssignmentIcon sx={{ color: '#006400', mr: 1 }} />
-                  <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#006400' }}>
-                    Projets concernés
-                  </Typography>
-                </Box>
-                <Grid container spacing={2}>
-                  {selectedEvent.ancienProjet && (
-                    <Grid size={{ xs: 6 }}>
-                      <Typography variant="caption" color="text.secondary">Ancien Projet</Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 500 }}>{selectedEvent.ancienProjet.nom}</Typography>
-                    </Grid>
-                  )}
-                  {selectedEvent.nouvelProjet && (
-                    <Grid size={{ xs: 6 }}>
-                      <Typography variant="caption" color="text.secondary">Nouveau Projet</Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 500 }}>{selectedEvent.nouvelProjet.nom}</Typography>
-                    </Grid>
-                  )}
-                </Grid>
-              </Paper>
-            )}
-
-            {selectedEvent.commentaire && (
-              <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#fff9c4', borderRadius: 2, border: '1px solid #fff176' }}>
-                <Typography variant="caption" color="text.secondary">Commentaire / Notes</Typography>
-                <Typography variant="body2" sx={{ mt: 1, whiteSpace: 'pre-wrap' }}>
-                  {selectedEvent.commentaire}
-                </Typography>
-              </Paper>
-            )}
-
-            {/* Détails des modifications (ancien → nouveau) */}
-            {selectedEvent.details && typeof selectedEvent.details === 'object' && Object.keys(selectedEvent.details).length > 0 && (
-              <Paper elevation={0} sx={{ p: 2, bgcolor: '#f0f7ff', borderRadius: 2, border: '1px solid #bfdbfe' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                  <EditIcon sx={{ color: '#3b82f6', mr: 1, fontSize: 20 }} />
-                  <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#3b82f6' }}>
-                    Détails des modifications
-                  </Typography>
-                </Box>
-                <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <Box component="thead">
-                    <Box component="tr" sx={{ bgcolor: '#e0ecff' }}>
-                      <Box component="th" sx={{ p: 1, textAlign: 'left', fontSize: '0.75rem', fontWeight: 600, borderBottom: '1px solid #bfdbfe' }}>Champ</Box>
-                      <Box component="th" sx={{ p: 1, textAlign: 'left', fontSize: '0.75rem', fontWeight: 600, borderBottom: '1px solid #bfdbfe' }}>Ancien</Box>
-                      <Box component="th" sx={{ p: 1, textAlign: 'center', fontSize: '0.75rem', borderBottom: '1px solid #bfdbfe' }}>→</Box>
-                      <Box component="th" sx={{ p: 1, textAlign: 'left', fontSize: '0.75rem', fontWeight: 600, borderBottom: '1px solid #bfdbfe' }}>Nouveau</Box>
-                    </Box>
-                  </Box>
-                  <Box component="tbody">
-                    {Object.entries(selectedEvent.details).map(([field, vals]) => (
-                      <Box component="tr" key={field} sx={{ '&:hover': { bgcolor: '#f8fafc' } }}>
-                        <Box component="td" sx={{ p: 1, fontSize: '0.8rem', fontWeight: 500, borderBottom: '1px solid #e0ecff' }}>
-                          {field.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())}
-                        </Box>
-                        <Box component="td" sx={{ p: 1, fontSize: '0.8rem', color: '#ef4444', borderBottom: '1px solid #e0ecff' }}>
-                          {vals.ancien || '—'}
-                        </Box>
-                        <Box component="td" sx={{ p: 1, textAlign: 'center', fontSize: '0.8rem', borderBottom: '1px solid #e0ecff' }}>
-                          →
-                        </Box>
-                        <Box component="td" sx={{ p: 1, fontSize: '0.8rem', color: '#10b981', fontWeight: 500, borderBottom: '1px solid #e0ecff' }}>
-                          {vals.nouveau || '—'}
-                        </Box>
-                      </Box>
-                    ))}
-                  </Box>
-                </Box>
-              </Paper>
-            )}
-          </Box>
-        )}
-      </FormModal>
+        event={selectedEvent}
+        buildDescription={buildDescription}
+        getTypeLabel={getTypeLabel}
+        getTypeColor={getTypeColor}
+        getTypeIcon={getTypeIcon}
+      />
 
       <Snackbar
         open={snackbar.open}
@@ -818,15 +315,11 @@ const HistoriquePage = () => {
         onClose={() => setSnackbar({ ...snackbar, open: false })}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
+        <Alert onClose={() => setSnackbar({ ...snackbar, open: false })} severity={snackbar.severity} sx={{ width: '100%' }}>
           {snackbar.message}
         </Alert>
       </Snackbar>
-    </Box>
+    </>
   );
 };
 

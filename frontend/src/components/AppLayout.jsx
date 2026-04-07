@@ -1,131 +1,94 @@
-// components/AppLayout.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { Box, CssBaseline, useTheme } from '@mui/material';
-import { ThemeProvider } from '@mui/material/styles';
-import theme from '../theme';
-
-import Header from './Header';
 import Sidebar from './Sidebar';
-import DashboardPage from '../pages/dashboard';
+import Header from './Header';
+
+// Pages
+import Dashboard from '../pages/dashboard';
 import AgentsPage from '../pages/agents';
-import Projets from '../pages/projets';
-import Materiels from '../pages/materiels';
-import Affectations from '../pages/affectations';
-import Magasins from '../pages/magasins';
-import Marques from '../pages/marques';
-import Pv from '../pages/pv';
-import Historique from '../pages/historique';
-import TypesPage from '../pages/materiels/types';
+import ProjetsPage from '../pages/projets';
+import MaterielsPage from '../pages/materiels';
+import AffectationsPage from '../pages/affectations';
+import MagasinsPage from '../pages/magasins';
+import MarquesPage from '../pages/marques';
+import TypesPage from '../pages/types';
+import PVPage from '../pages/pv';
+import HistoriquePage from '../pages/historique';
 import UtilisateursPage from '../pages/utilisateurs';
 
-// Largeurs du sidebar
-const drawerWidth = 260;
-const collapsedWidth = 70;
-
-function AppLayout({ isAuthenticated, onLogout }) {
-  const theme = useTheme();
-  const location = useLocation();
+const AppLayout = ({ isAuthenticated, onLogout }) => {
+  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [pageTitle, setPageTitle] = useState('Tableau de bord');
+  const location = useLocation();
 
-  // Récupérer les infos de l'utilisateur connecté
-  const getUserInfo = () => {
-    try {
-      const user = JSON.parse(localStorage.getItem('user') || '{}');
-      return {
-        role: user.role || 'user',
-        service: user.service || ''
-      };
-    } catch {
-      return { role: 'user', service: '' };
-    }
+  // Map path to title
+  const getPageTitle = (path) => {
+    if (path.includes('/dashboard')) return 'Tableau de bord';
+    if (path.includes('/agents')) return 'Gestion des Agents';
+    if (path.includes('/projets')) return 'Gestion des Projets';
+    if (path.includes('/materiels')) return 'Gestion du Matériel';
+    if (path.includes('/affectations')) return 'Affectations';
+    if (path.includes('/magasins')) return 'Gestion des Magasins';
+    if (path.includes('/marques')) return 'Gestion des Marques';
+    if (path.includes('/types')) return 'Types de matériel';
+    if (path.includes('/pv')) return 'Procès-Verbaux';
+    if (path.includes('/historique')) return 'Historique';
+    if (path.includes('/utilisateurs')) return 'Utilisateurs & Sécurité';
+    return 'Application';
   };
 
-  const { role: userRole, service: userService } = getUserInfo();
-
-  const currentDrawerWidth = sidebarCollapsed ? collapsedWidth : drawerWidth;
-
-  const handleDrawerToggle = () => {
-    setMobileOpen(!mobileOpen);
-  };
-
-  const handleSidebarToggle = () => {
-    setSidebarCollapsed(!sidebarCollapsed);
-  };
-
-  // Mettre à jour le titre et la largeur du sidebar dans le CSS
-  useEffect(() => {
-    document.documentElement.style.setProperty('--sidebar-width', `${currentDrawerWidth}px`);
-    const path = location.pathname;
-    switch (path) {
-      case '/dashboard': setPageTitle('Tableau de bord'); break;
-      case '/agents': setPageTitle('Agents'); break;
-      case '/projets': setPageTitle('Projets'); break;
-      case '/materiels': setPageTitle('Matériels'); break;
-      case '/affectations': setPageTitle('Affectations'); break;
-      case '/magasins': setPageTitle('Magasins'); break;
-      case '/marques': setPageTitle('Marques'); break;
-      case '/types': setPageTitle('Types de matériel'); break;
-      case '/pv': setPageTitle('PV Réception'); break;
-      case '/historique': setPageTitle('Historique'); break;
-      case '/utilisateurs': setPageTitle('Utilisateurs'); break;
-      default: setPageTitle('Tableau de bord'); break;
-    }
-  }, [location.pathname]);
+  const userString = localStorage.getItem('user');
+  const user = userString ? JSON.parse(userString) : { role: 'user' };
 
   return (
-    <ThemeProvider theme={theme}>
-      <Box sx={{ display: 'flex', height: '100vh' }}>
-        <CssBaseline />
+    <div 
+      className="flex min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300"
+      style={{ '--sidebar-width': collapsed ? '80px' : '288px' }}
+    >
+      <Sidebar 
+        collapsed={collapsed} 
+        mobileOpen={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        onLogout={onLogout}
+        userRole={user.role}
+      />
 
-        {/* Le titre change selon la page */}
-        <Header
-          pageTitle={pageTitle}
-          onSidebarToggle={handleSidebarToggle}
-          onLogout={onLogout}
-          drawerWidth={currentDrawerWidth}
-        />
-
-        <Sidebar
-          drawerWidth={currentDrawerWidth}
-          mobileOpen={mobileOpen}
-          onClose={handleDrawerToggle}
-          collapsed={sidebarCollapsed}
-          onLogout={onLogout}
-          userRole={userRole}
-        />
-
-        <Box
-          component="main"
-          sx={{
-            flexGrow: 1,
-            bgcolor: '#f8f8f8',
-            overflowY: 'auto',
-            mt: '64px',
+      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${collapsed ? 'lg:ml-20' : 'lg:ml-72'}`}>
+        <Header 
+          pageTitle={getPageTitle(location.pathname)}
+          onSidebarToggle={() => {
+            if (window.innerWidth < 1024) {
+              setMobileOpen(!mobileOpen);
+            } else {
+              setCollapsed(!collapsed);
+            }
           }}
-        >
-          <Routes>
-            <Route path="/" element={<Navigate to="/dashboard" />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/agents" element={<AgentsPage userRole={userRole} />} />
-            <Route path="/projets" element={<Projets userRole={userRole} />} />
-            <Route path="/materiels" element={<Materiels userRole={userRole} />} />
-            <Route path="/affectations" element={<Affectations userRole={userRole} />} />
-            <Route path="/magasins" element={<Magasins userRole={userRole} />} />
-            <Route path="/marques" element={<Marques userRole={userRole} />} />
-            <Route path="/types" element={<TypesPage userRole={userRole} />} />
-            <Route path="/pv" element={<Pv userRole={userRole} />} />
-            <Route path="/historique" element={<Historique />} />
-            <Route path="/utilisateurs" element={<UtilisateursPage />} />
-            <Route path="*" element={<Navigate to="/dashboard" />} />
-          </Routes>
-        </Box>
-      </Box>
-    </ThemeProvider>
+          onLogout={onLogout}
+          collapsed={collapsed}
+        />
+
+        <main className="flex-1 p-1 md:p-2 overflow-x-hidden no-scrollbar">
+          <div className="h-full w-full">
+            <Routes>
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/agents" element={<AgentsPage userRole={user.role} />} />
+              <Route path="/projets" element={<ProjetsPage userRole={user.role} />} />
+              <Route path="/materiels" element={<MaterielsPage userRole={user.role} />} />
+              <Route path="/affectations" element={<AffectationsPage userRole={user.role} />} />
+              <Route path="/magasins" element={<MagasinsPage userRole={user.role} />} />
+              <Route path="/marques" element={<MarquesPage />} />
+              <Route path="/types" element={<TypesPage />} />
+              <Route path="/pv" element={<PVPage user={user} />} />
+              <Route path="/historique" element={<HistoriquePage />} />
+              <Route path="/utilisateurs" element={<UtilisateursPage />} />
+              <Route path="*" element={<div className="flex items-center justify-center h-full text-slate-400 font-bold uppercase tracking-widest">Page en cours de développement</div>} />
+            </Routes>
+          </div>
+        </main>
+      </div>
+    </div>
   );
-}
+};
 
 export default AppLayout;
-

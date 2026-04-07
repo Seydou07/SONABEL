@@ -1,14 +1,47 @@
 // controllers/pvController.js
 const { PvReception, Projet, Agent } = require('../models');
+const { Op } = require('sequelize');
 const path = require('path');
 const fs = require('fs');
+
+// Helper pour trouver ou créer une entité (Type, Marque, Localisation, Etat, Agent, Projet)
+const findOrCreateEntity = async (Model, value, field = 'nom') => {
+  if (!value) return null;
+  if (!isNaN(value) && value !== '') return parseInt(value);
+  
+  try {
+    const where = { [field]: value.trim() };
+    const [entity] = await Model.findOrCreate({
+      where,
+      defaults: field === 'nom' && Model.name === 'Agent' ? { matricule: `TEMP-${Date.now()}` } : {}
+    });
+    return entity.id;
+  } catch (error) {
+    console.error(`Erreur findOrCreateEntity pour ${Model.name}:`, error);
+    return null;
+  }
+};
 
 // Récupérer tous les PV
 exports.getAll = async (req, res) => {
   try {
+    let whereClause = req.serviceFilter || {};
+    
+    // Si on demande spécifiquement SONABEL, on inclut aussi les anciens PV (service is null)
+    if (whereClause.service === 'SONABEL') {
+      whereClause = {
+        [Op.or]: [
+          { service: 'SONABEL' },
+          { service: null }
+        ]
+      };
+    }
+
     const pvs = await PvReception.findAll({
+      where: whereClause,
       include: [
-        { model: Projet, attributes: ['id', 'nom'] }
+        { model: Projet, as: 'projet', attributes: ['id', 'nom', 'service'] },
+        { model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule', 'service'] }
       ],
       order: [['date_reception', 'DESC']]
     });
@@ -24,7 +57,8 @@ exports.getById = async (req, res) => {
   try {
     const pv = await PvReception.findByPk(req.params.id, {
       include: [
-        { model: Projet, attributes: ['id', 'nom'] }
+        { model: Projet, as: 'projet', attributes: ['id', 'nom'] },
+        { model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule'] }
       ]
     });
     if (!pv) {
@@ -40,7 +74,14 @@ exports.getById = async (req, res) => {
 // Créer un PV avec upload de fichier
 exports.create = async (req, res) => {
   try {
-    const { numero_marche, objet, date_reception, lieu, observations, projet_id } = req.body;
+    const { numero_marche, objet, date_reception, lieu, observations, projet_id, agent_id, service } = req.body;
+
+    // Déterminer si projet_id/agent_id sont des IDs numériques ou des noms
+    const finalProjetId = (!isNaN(projet_id) && projet_id !== '') ? parseInt(projet_id) : null;
+    const finalProjetNom = finalProjetId ? null : projet_id;
+
+    const finalAgentId = (!isNaN(agent_id) && agent_id !== '') ? parseInt(agent_id) : null;
+    const finalAgentNom = finalAgentId ? null : agent_id;
 
     const fichier = req.file ? req.file.filename : null;
     const fichier_original = req.file ? req.file.originalname : null;
@@ -53,12 +94,19 @@ exports.create = async (req, res) => {
       observations: observations || null,
       fichier,
       fichier_original,
-      projet_id: projet_id || null
+      projet_id: finalProjetId,
+      projet_nom: finalProjetNom,
+      agent_id: finalAgentId,
+      agent_nom: finalAgentNom,
+      service: service || (req.user ? req.user.service : 'SONABEL')
     });
 
-    // Recharger avec le projet associé
+    // Recharger avec les relations
     const pvWithRelations = await PvReception.findByPk(pv.id, {
-      include: [{ model: Projet, attributes: ['id', 'nom'] }]
+      include: [
+        { model: Projet, as: 'projet', attributes: ['id', 'nom'] },
+        { model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule'] }
+      ]
     });
 
     res.status(201).json({
@@ -71,7 +119,7 @@ exports.create = async (req, res) => {
   }
 };
 
-// Modifier un PV (avec possibilité de changer le fichier)
+// Modifier un PV
 exports.update = async (req, res) => {
   try {
     const pv = await PvReception.findByPk(req.params.id);
@@ -79,7 +127,13 @@ exports.update = async (req, res) => {
       return res.status(404).json({ message: 'PV non trouvé' });
     }
 
-    const { numero_marche, objet, date_reception, lieu, observations, projet_id } = req.body;
+    const { numero_marche, objet, date_reception, lieu, observations, projet_id, agent_id, service } = req.body;
+
+    const finalProjetId = projet_id !== undefined ? ((!isNaN(projet_id) && projet_id !== '') ? parseInt(projet_id) : null) : pv.projet_id;
+    const finalProjetNom = projet_id !== undefined ? (finalProjetId ? null : projet_id) : pv.projet_nom;
+
+    const finalAgentId = agent_id !== undefined ? ((!isNaN(agent_id) && agent_id !== '') ? parseInt(agent_id) : null) : pv.agent_id;
+    const finalAgentNom = agent_id !== undefined ? (finalAgentId ? null : agent_id) : pv.agent_nom;
 
     const updateData = {
       numero_marche: numero_marche || pv.numero_marche,
@@ -87,7 +141,11 @@ exports.update = async (req, res) => {
       date_reception: date_reception || pv.date_reception,
       lieu: lieu !== undefined ? (lieu || null) : pv.lieu,
       observations: observations !== undefined ? (observations || null) : pv.observations,
-      projet_id: projet_id !== undefined ? (projet_id || null) : pv.projet_id
+      projet_id: finalProjetId,
+      projet_nom: finalProjetNom,
+      agent_id: finalAgentId,
+      agent_nom: finalAgentNom,
+      service: service !== undefined ? service : pv.service
     };
 
     // Si un nouveau fichier est uploadé, supprimer l'ancien
@@ -104,9 +162,12 @@ exports.update = async (req, res) => {
 
     await pv.update(updateData);
 
-    // Recharger avec le projet associé
+    // Recharger avec les relations
     const pvWithRelations = await PvReception.findByPk(pv.id, {
-      include: [{ model: Projet, attributes: ['id', 'nom'] }]
+      include: [
+        { model: Projet, as: 'projet', attributes: ['id', 'nom'] },
+        { model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule'] }
+      ]
     });
 
     res.json({

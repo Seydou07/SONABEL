@@ -2,37 +2,39 @@
 import React, { useState, useEffect } from 'react';
 import {
   Box,
-  Button,
-  Paper,
-  Typography,
-  IconButton,
-  Tooltip,
   Snackbar,
-  Alert,
-  InputAdornment,
-  TextField,
-  TablePagination,
-  Stack,
-  Chip,
-  Divider,
-  Grid
+  Alert
 } from '@mui/material';
-import { DataGrid } from '@mui/x-data-grid';
-import { frFR } from '@mui/x-data-grid/locales';
 import {
-  Add as AddIcon,
-  Edit as EditIcon,
-  Delete as DeleteIcon,
-  Visibility as ViewIcon,
-  Search as SearchIcon,
-  Business as BusinessIcon,
-  Info as InfoIcon
-} from '@mui/icons-material';
+  Plus as AddIcon,
+  Edit2 as EditIcon,
+  Trash2 as DeleteIcon,
+  Eye as ViewIcon,
+  Tag as TagIcon
+} from 'lucide-react';
 
-import FormModal from '../../components/Modals/FormModal';
+import { DataTable } from '../../components';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import MarqueModal from './MarqueModal';
 import marqueService from '../../services/marqueService';
+
+const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
+  const variants = {
+    view: "text-fleet hover:bg-fleet",
+    edit: "text-amber-500 hover:bg-amber-500",
+    delete: "text-red-500 hover:bg-red-500"
+  };
+  
+  return (
+    <button
+      onClick={onClick}
+      className={`p-2 rounded-lg transition-all duration-200 hover:text-white ${variants[variant] || 'text-slate-400 hover:bg-slate-100'}`}
+      title={title}
+    >
+      <Icon size={18} />
+    </button>
+  );
+};
 
 const MarquesPage = ({ userRole }) => {
   const [marques, setMarques] = useState([]);
@@ -56,6 +58,8 @@ const MarquesPage = ({ userRole }) => {
       setFilteredMarques(data);
     } catch (error) {
       showSnackbar('Erreur lors du chargement', 'error');
+      setMarques([]);
+      setFilteredMarques([]);
     } finally {
       setLoading(false);
     }
@@ -70,9 +74,7 @@ const MarquesPage = ({ userRole }) => {
       setFilteredMarques(marques);
     } else {
       const filtered = marques.filter(m =>
-        m.nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        m.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        m.pays_origine?.toLowerCase().includes(searchTerm.toLowerCase())
+        m.nom?.toLowerCase().includes(searchTerm.toLowerCase())
       );
       setFilteredMarques(filtered);
       setPage(0);
@@ -114,212 +116,85 @@ const MarquesPage = ({ userRole }) => {
     setConfirmDelete({ open: true, id });
   };
 
-  const handleChangePage = (event, newPage) => {
-    setPage(newPage);
-  };
-
-  const handleChangeRowsPerPage = (event) => {
-    setRowsPerPage(parseInt(event.target.value, 10));
-    setPage(0);
-  };
-
-  const getStatutColor = (statut) => {
-    switch (statut) {
-      case 'active': return '#10b981';
-      case 'inactive': return '#ef4444';
-      default: return '#999';
-    }
-  };
-
-  const getStatutLabel = (statut) => {
-    switch (statut) {
-      case 'active': return 'Active';
-      case 'inactive': return 'Inactive';
-      default: return statut;
-    }
-  };
-
-  const columns = [
-    {
-      field: 'nom',
-      headerName: 'Nom de la marque',
-      flex: 1.5,  // ← Réduit de 2 à 1.5
-      minWidth: 200, // ← Ajout d'une largeur minimale
-      sortable: false,
-      disableColumnMenu: true
-    },
-    {
-      field: 'actions',
-      headerName: 'Actions',
-      flex: 0.8,  // ← Réduit de 1 à 0.8
-      minWidth: 140, // ← Largeur minimale pour les actions
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => (
-        <Stack direction="row" spacing={0.5} justifyContent="center">
-          <Tooltip title="Voir détails">
-            <IconButton color="info" size="small" onClick={() => handleOpenModal('view', params.row)}>
-              <ViewIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-
-          {userRole !== 'user' && (
-            <Tooltip title="Modifier">
-              <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-
-          {userRole !== 'user' && (
-            <Tooltip title="Supprimer">
-              <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-        </Stack>
-      )
-    }
-  ];
   return (
-    <Box sx={{ p: 3 }}>
-
-      <Box sx={{ maxWidth: 600, mx: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <TextField
-          variant="outlined"
-          placeholder="Rechercher une marque..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon sx={{ color: '#2196f3' }} />
-              </InputAdornment>
-            ),
-            sx: { 
-              borderRadius: 2, 
-              width: 250,
-              '& .MuiOutlinedInput-root': {
-                '& fieldset': {
-                  borderColor: '#2196f3',
-                  borderWidth: '1px'
-                },
-                '&:hover fieldset': {
-                  borderColor: '#1976d2',
-                  borderWidth: '1px'
-                },
-                '&.Mui-focused fieldset': {
-                  borderColor: '#1976d2',
-                  borderWidth: '2px'
+    <>
+      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh' }}>
+        <div className="max-w-4xl mx-auto">
+          <DataTable
+            searchTerm={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchPlaceholder="Rechercher une marque..."
+            primaryAction={{
+              label: "Nouvelle Marque",
+              onClick: () => handleOpenModal('add')
+            }}
+            columns={[
+              {
+                field: 'nom',
+                headerName: 'Marque',
+                renderCell: ({ row }) => (
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-slate-400 group-hover:text-fleet transition-colors">
+                      <TagIcon size={20} />
+                    </div>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {row.nom}
+                    </span>
+                  </div>
+                )
+              },
+              {
+                field: 'actions',
+                  headerName: 'Actions',
+                  headerClassName: 'text-right',
+                  cellClassName: 'text-right',
+                  renderCell: ({ row }) => (
+                    <div className="flex items-center justify-end gap-1">
+                      {userRole !== 'user' && (
+                        <>
+                          <ActionButton 
+                            onClick={() => handleOpenModal('edit', row)}
+                            icon={EditIcon}
+                            variant="edit"
+                            title="Modifier"
+                          />
+                          <ActionButton 
+                            onClick={() => handleDelete(row.id)}
+                            icon={DeleteIcon}
+                            variant="delete"
+                            title="Supprimer"
+                          />
+                        </>
+                      )}
+                    </div>
+                  )
                 }
-              }
-            }
-          }}
-          size="small"
-        />
-
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => handleOpenModal('add')}
-          sx={{ 
-              bgcolor: '#006400', 
-              '&:hover': { bgcolor: '#005000' },
-              boxShadow: '0 2px 4px rgba(0,100,0,0.2)',
-              fontWeight: 600,
-              px: 2
-            }}
-        >
-          Nouvelle marque
-        </Button>
-      </Box>
-
-      <Box sx={{ maxWidth: 600, mx: 'auto' }}>
-        <Paper sx={{ borderRadius: 2, overflow: 'hidden' }}>
-          <DataGrid
-            rows={filteredMarques}
-            columns={columns}
-            rowCount={filteredMarques.length}
-            loading={loading}
-            disableSelectionOnClick
-            disableColumnMenu={true}
-            disableColumnFilter={true}
-            disableColumnSelector={true}
-            disableDensitySelector={true}
-            hideFooter={true}
-            sx={{
-              border: 'none',
-              '& .MuiDataGrid-columnHeaders': {
-                bgcolor: '#f8f9fa',
-                borderBottom: '2px solid #e0e0e0',
-                minHeight: '48px !important'
-              },
-              '& .MuiDataGrid-columnHeader': {
-                '&:focus': { outline: 'none' },
-                '&:focus-within': { outline: 'none' }
-              },
-              '& .MuiDataGrid-cell': {
-                borderBottom: '1px solid #f0f0f0',
-                '&:focus': { outline: 'none' }
-              },
-              '& .MuiDataGrid-row:hover': {
-                bgcolor: '#f5f5f5'
-              }
-            }}
-            autoHeight
-          />
-
-          <Box sx={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-            p: 2,
-            borderTop: '1px solid #e0e0e0',
-            bgcolor: '#f8f9fa'
-          }}>
-            <TablePagination
-              component="div"
-              count={filteredMarques.length}
-              page={page}
-              onPageChange={handleChangePage}
+              ]}
+              data={filteredMarques.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
+              loading={loading}
+              pagination={true}
+              currentPage={page}
+              totalPages={Math.ceil(filteredMarques.length / rowsPerPage)}
               rowsPerPage={rowsPerPage}
-              onRowsPerPageChange={handleChangeRowsPerPage}
-              rowsPerPageOptions={[5, 10, 25]}
-              labelRowsPerPage=""
-              labelDisplayedRows={({ from, to, count }) => `${from}-${to} sur ${count}`}
-              sx={{
-                '& .MuiTablePagination-select': { borderRadius: 1 },
-                '& .MuiTablePagination-selectLabel': { display: 'none' },
-                '& .MuiTablePagination-displayedRows': { mb: 0 }
-              }}
-            />
-          </Box>
-        </Paper>
+              totalItems={filteredMarques.length}
+              onPageChange={setPage}
+              onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
+          />
+        </div>
       </Box>
 
-      <FormModal
+      <MarqueModal
         open={modalOpen}
         onClose={handleCloseModal}
-        title={
-          modalMode === 'add' ? 'Ajouter une marque' :
-            modalMode === 'edit' ? 'Modifier la marque' :
-              'Détails de la marque'
-        }
-        onSubmit={modalMode !== 'view' ? handleSubmit : null}
-        submitText={modalMode === 'add' ? 'Ajouter' : modalMode === 'edit' ? 'Modifier' : ''}
-        maxWidth="sm"
-      >
-        <MarqueModal
-          mode={modalMode}
-          initialData={selectedMarque}
-        />
-      </FormModal>
+        mode={modalMode}
+        initialData={selectedMarque}
+        onSave={modalMode !== 'view' ? handleSubmit : null}
+      />
 
       <ConfirmDialog
         open={confirmDelete.open}
         title="Confirmation de suppression"
-        message="Voulez-vous vraiment supprimer cette marque ? Cette action est irréversible."
+        message="Voulez-vous vraiment supprimer cette marque ?"
         confirmText="Oui"
         cancelText="Non"
         onConfirm={async () => {
@@ -350,7 +225,7 @@ const MarquesPage = ({ userRole }) => {
           {snackbar.message}
         </Alert>
       </Snackbar>
-    </Box>
+    </>
   );
 };
 

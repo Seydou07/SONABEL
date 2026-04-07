@@ -1,9 +1,18 @@
 // controllers/localisationController.js
-const { Localisation } = require('../models');
+const { Localisation, Op } = require('../models');
+const { Op: SeqOp } = require('sequelize');
 
 exports.getAll = async (req, res) => {
   try {
-    const localisations = await Localisation.findAll({ order: [['nom', 'ASC']] });
+    const whereClause = req.serviceFilter || {};
+    const { service } = req.query;
+    if (service && service !== 'ALL' && !req.serviceFilter) {
+      whereClause.service = service;
+    }
+    const localisations = await Localisation.findAll({
+      where: Object.keys(whereClause).length > 0 ? whereClause : undefined,
+      order: [['nom', 'ASC']]
+    });
     res.json(localisations);
   } catch (error) {
     console.error('Erreur récupération localisations:', error);
@@ -24,10 +33,10 @@ exports.getById = async (req, res) => {
 
 exports.create = async (req, res) => {
   try {
-    const { nom, adresse, ville, pays, description } = req.body;
+    const { nom, adresse, ville, pays, description, service } = req.body;
     if (!nom) return res.status(400).json({ message: 'Le nom est requis' });
 
-    const localisation = await Localisation.create({ nom, adresse, ville, pays, description });
+    const localisation = await Localisation.create({ nom, adresse, ville, pays, description, service: service || null });
     res.status(201).json({ message: 'Localisation créée avec succès', localisation });
   } catch (error) {
     console.error('Erreur création localisation:', error);
@@ -40,7 +49,41 @@ exports.update = async (req, res) => {
     const localisation = await Localisation.findByPk(req.params.id);
     if (!localisation) return res.status(404).json({ message: 'Localisation non trouvée' });
 
+    const { Historique } = require('../models');
+    const oldValues = {
+      nom: localisation.nom,
+      adresse: localisation.adresse,
+      ville: localisation.ville,
+      pays: localisation.pays,
+      service: localisation.service
+    };
+
     await localisation.update(req.body);
+
+    // Calculer les modifications
+    const details = {};
+    Object.keys(oldValues).forEach(key => {
+      const oldVal = oldValues[key] || '';
+      const newVal = req.body[key] !== undefined ? req.body[key] : oldVal;
+      if (String(oldVal) !== String(newVal)) {
+        details[key] = { ancien: oldVal || '—', nouveau: newVal || '—' };
+      }
+    });
+
+    if (Object.keys(details).length > 0) {
+      try {
+        await Historique.create({
+          type_mouvement: 'localisation',
+          date_mouvement: new Date(),
+          commentaire: `Modification de la localisation: ${localisation.nom}`,
+          details: details,
+          created_by: req.user?.username || 'system'
+        });
+      } catch (e) {
+        console.error('Erreur Historique:', e);
+      }
+    }
+
     res.json({ message: 'Localisation modifiée avec succès', localisation });
   } catch (error) {
     console.error('Erreur modification localisation:', error);

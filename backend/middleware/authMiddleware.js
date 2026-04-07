@@ -9,9 +9,11 @@ exports.protect = async (req, res, next) => {
   try {
     let token;
 
-    // Récupérer le token du header
+    // Récupérer le token du header ou du query param (utile pour window.open / téléchargements)
     if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
       token = req.headers.authorization.split(' ')[1];
+    } else if (req.query.token) {
+      token = req.query.token;
     }
 
     if (!token) {
@@ -61,19 +63,30 @@ exports.authorize = (...roles) => {
 
 // Middleware de filtrage par service
 exports.filterByService = (req, res, next) => {
-  // Les admins voient tout
-  if (req.user && req.user.role === 'admin') {
+  // Si pas d'utilisateur (mode dev sans protect), pas de filtre
+  if (!req.user) {
+    req.serviceFilter = null;
     return next();
   }
 
-  // Si l'utilisateur a un service, on l'ajoute aux critères de recherche
-  if (req.user && req.user.service) {
+  // Les admins peuvent choisir de filtrer par service ou voir "TOUT" (ALL)
+  if (req.user.role === 'admin') {
+    const requestedService = req.query.service;
+    
+    if (requestedService && requestedService !== 'ALL') {
+      req.serviceFilter = { service: requestedService };
+    } else {
+      req.serviceFilter = null;
+    }
+    return next();
+  }
+
+  // Si l'utilisateur a un service (user/manager), on l'ajoute aux critères de recherche
+  if (req.user.service) {
     req.serviceFilter = { service: req.user.service };
   } else {
-    // Si pas d'admin et pas de service, par défaut on ne voit rien ou 
-    // on peut décider de laisser passer sans filtre (selon le besoin métier)
-    // Ici, on suit la consigne : user/manager voient les données de leur service
-    req.serviceFilter = { service: 'NONE' }; // Aucun service assigné
+    // Si pas d'admin et pas de service, par défaut on ne voit rien
+    req.serviceFilter = { service: 'NONE' };
   }
   next();
 };

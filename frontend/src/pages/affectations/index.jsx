@@ -1,37 +1,31 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Box, Snackbar, Alert } from '@mui/material';
 import {
-  Box,
-  Button,
-  Paper,
-  Typography,
-  IconButton,
-  Tooltip,
-  Snackbar,
-  Alert,
-  InputAdornment,
-  TextField,
-  TablePagination,
-  Stack,
-  Chip
-} from '@mui/material';
-import { DataGrid } from '@mui/x-data-grid';
-import { frFR } from '@mui/x-data-grid/locales';
-import {
-  Add as AddIcon,
-  Edit as EditIcon,
-  Delete as DeleteIcon,
-  Visibility as ViewIcon,
-  Search as SearchIcon,
-  Download as DownloadIcon
-} from '@mui/icons-material';
-
+  Trash2 as DeleteIcon, Monitor as ComputerIcon, ArrowDownLeft as CheckinIcon,
+  Clock, Filter, Eye as ViewIcon, Edit2 as EditIcon
+} from 'lucide-react';
+import { DataTable } from '../../components';
+import affectationService from '../../services/affectationService';
+import AffectationModal from './AffectationModal';
+import AffectationDetailModal from './AffectationDetailModal';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
-
-import FormModal from '../../components/Modals/FormModal';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
-import AffectationModal from './AffectationModal';
-import affectationService from '../../services/affectationService';
+
+const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
+  const variants = {
+    view: "text-fleet hover:bg-fleet",
+    edit: "text-amber-500 hover:bg-amber-500",
+    delete: "text-red-500 hover:bg-red-500",
+    checkin: "text-fleet hover:bg-fleet"
+  };
+  return (
+    <button onClick={onClick} title={title}
+      className={`p-2 rounded-lg transition-all duration-200 hover:text-white ${variants[variant] || 'text-slate-400 hover:bg-slate-100'}`}>
+      <Icon size={18} />
+    </button>
+  );
+};
 
 const AffectationsPage = ({ userRole }) => {
   const [affectations, setAffectations] = useState([]);
@@ -39,532 +33,368 @@ const AffectationsPage = ({ userRole }) => {
   const [agents, setAgents] = useState([]);
   const [materiels, setMateriels] = useState([]);
   const [projets, setProjets] = useState([]);
+  const [etats, setEtats] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedAffectation, setSelectedAffectation] = useState(null);
   const [modalMode, setModalMode] = useState('add');
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [searchTerm, setSearchTerm] = useState('');
+  const [serviceFilter, setServiceFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
-
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const [affectationsData, agentsData, materielsData, projetsData] = await Promise.all([
-        affectationService.getAll(),
+      const activeService = serviceFilter === 'ALL' ? null : serviceFilter;
+      const [affData, agData, matData, projData, etatsData] = await Promise.all([
+        affectationService.getAll(activeService),
         affectationService.getAgents(),
         affectationService.getMateriels(),
-        affectationService.getProjets()
+        affectationService.getProjets(),
+        affectationService.getEtats()
       ]);
-
-      setAffectations(affectationsData);
-      setFilteredAffectations(affectationsData);
-      setAgents(agentsData);
-      setMateriels(materielsData);
-      setProjets(projetsData);
-
+      setAffectations(affData);
+      setFilteredAffectations(affData);
+      setAgents(agData);
+      setMateriels(matData);
+      setProjets(projData);
+      setEtats(etatsData);
     } catch (error) {
-      console.error('Erreur chargement données:', error);
-      showSnackbar('Erreur lors du chargement', 'error');
-
-      const demoAgents = [
-        { id: 1, nom: 'Dupont', prenom: 'Jean', matricule: 'AG001' },
-        { id: 2, nom: 'Martin', prenom: 'Marie', matricule: 'AG002' },
-        { id: 3, nom: 'Bernard', prenom: 'Pierre', matricule: 'AG003' }
-      ];
-
-      const demoMateriels = [
-        { id: 1, libelle: 'Ordinateur Portable', numero_serie: 'LP001' },
-        { id: 2, libelle: 'Imprimante HP', numero_serie: 'HP002' },
-        { id: 3, libelle: 'Serveur Dell', numero_serie: 'SV003' }
-      ];
-
-      const demoProjets = [
-        { id: 1, nom: 'Projet Alpha' },
-        { id: 2, nom: 'Projet Beta' }
-      ];
-
-      const demoAffectations = [
-        {
-          id: 1,
-          materiel_id: 1,
-          agent_id: 1,
-          projet_id: 1,
-          date_affectation: '2024-01-15',
-          statut: 'en_cours',
-          Materiel: { id: 1, libelle: 'Ordinateur Portable', numero_serie: 'LP001' },
-          Agent: { id: 1, nom: 'Dupont', prenom: 'Jean', matricule: 'AG001' },
-          Projet: { id: 1, nom: 'Projet Alpha' }
-        },
-        {
-          id: 2,
-          materiel_id: 2,
-          agent_id: 2,
-          projet_id: 2,
-          date_affectation: '2024-01-20',
-          statut: 'termine',
-          Materiel: { id: 2, libelle: 'Imprimante HP', numero_serie: 'HP002' },
-          Agent: { id: 2, nom: 'Martin', prenom: 'Marie', matricule: 'AG002' },
-          Projet: { id: 2, nom: 'Projet Beta' }
-        }
-      ];
-
-      setAffectations(demoAffectations);
-      setFilteredAffectations(demoAffectations);
-      setAgents(demoAgents);
-      setMateriels(demoMateriels);
-      setProjets(demoProjets);
-    } finally {
-      setLoading(false);
-    }
+      console.error('Erreur chargement:', error);
+      showSnackbar('Erreur lors du chargement des données', 'error');
+    } finally { setLoading(false); }
   };
 
-  useEffect(() => {
-    loadAllData();
-  }, []);
+  useEffect(() => { loadAllData(); }, [serviceFilter]);
 
   useEffect(() => {
-    if (searchTerm.trim() === '') {
+    if (!searchTerm.trim()) {
       setFilteredAffectations(affectations);
     } else {
-      const filtered = affectations.filter(a => {
-        const agent = agents.find(ag => ag.id === a.agent_id);
-        const materiel = materiels.find(m => m.id === a.materiel_id);
-        return (
-          agent?.nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          agent?.prenom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          agent?.matricule?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          materiel?.libelle?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          materiel?.numero_serie?.toLowerCase().includes(searchTerm.toLowerCase())
-        );
-      });
-      setFilteredAffectations(filtered);
+      const s = searchTerm.toLowerCase();
+      setFilteredAffectations(affectations.filter(a =>
+        a.Materiel?.libelle?.toLowerCase().includes(s) ||
+        a.Materiel?.numero_serie?.toLowerCase().includes(s) ||
+        a.Agent?.nom?.toLowerCase().includes(s) ||
+        a.Agent?.prenom?.toLowerCase().includes(s) ||
+        a.Agent?.matricule?.toLowerCase().includes(s) ||
+        a.projet?.nom?.toLowerCase().includes(s)
+      ));
       setPage(0);
     }
-  }, [searchTerm, affectations, agents, materiels]);
+  }, [searchTerm, affectations]);
 
-  const showSnackbar = (message, severity = 'success') => {
-    setSnackbar({ open: true, message, severity });
-  };
+  const showSnackbar = (message, severity = 'success') => setSnackbar({ open: true, message, severity });
 
-  const handleOpenModal = (mode, affectation = null) => {
+  const handleOpenModal = (mode, aff = null) => {
     setModalMode(mode);
-    setSelectedAffectation(affectation);
+    setSelectedAffectation(aff);
     setModalOpen(true);
   };
 
-  const handleCloseModal = () => {
-    setModalOpen(false);
-    setSelectedAffectation(null);
-  };
+  const handleCloseModal = () => { setModalOpen(false); setSelectedAffectation(null); };
 
   const handleSubmit = async (formData) => {
     try {
-      const cleanedFormData = {
-        ...formData,
-        projet_id: formData.projet_id || null
-      };
-
       if (modalMode === 'add') {
-        await affectationService.create(cleanedFormData);
-        showSnackbar('Affectation créée avec succès');
+        await affectationService.create(formData);
+        showSnackbar('Affectation créée avec succès (Check-out)');
       } else if (modalMode === 'edit') {
-        await affectationService.update(selectedAffectation.id, cleanedFormData);
+        await affectationService.update(selectedAffectation.id, formData);
         showSnackbar('Affectation modifiée avec succès');
       }
       handleCloseModal();
       loadAllData();
     } catch (error) {
-      console.error('Erreur lors de la soumission:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Une erreur est survenue';
-      showSnackbar(errorMessage, 'error');
+      const msg = error.response?.data?.message || 'Erreur';
+      showSnackbar(msg, 'error');
     }
   };
 
-  const handleDelete = (id) => {
-    setConfirmDelete({ open: true, id });
+  const handleCheckin = async (id, data) => {
+    try {
+      await affectationService.checkin(id, data);
+      showSnackbar('Check-in validé ! Matériel retourné avec succès.');
+      handleCloseModal();
+      loadAllData();
+    } catch (error) {
+      const msg = error.response?.data?.message || 'Erreur lors du check-in';
+      showSnackbar(msg, 'error');
+    }
   };
 
   const handleExport = async () => {
     try {
       setLoading(true);
-      const workbook = new ExcelJS.Workbook();
-      const worksheet = workbook.addWorksheet('Affectations');
-
-      worksheet.columns = [
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Affectations');
+      ws.columns = [
         { header: 'MATÉRIEL', key: 'materiel', width: 25 },
         { header: 'N° SÉRIE', key: 'serie', width: 20 },
+        { header: 'TYPE', key: 'type', width: 15 },
+        { header: 'MARQUE', key: 'marque', width: 15 },
         { header: 'AGENT', key: 'agent', width: 25 },
         { header: 'MATRICULE', key: 'matricule', width: 15 },
-        { header: 'SERVICE', key: 'service', width: 20 },
         { header: 'PROJET', key: 'projet', width: 20 },
-        { header: 'DATE', key: 'date', width: 15 },
-        { header: 'STATUT', key: 'statut', width: 15 }
+        { header: 'DATE AFFECTATION', key: 'date', width: 18 },
+        { header: 'DATE RETOUR PRÉVUE', key: 'date_ret', width: 18 },
+        { header: 'STATUT', key: 'statut', width: 15 },
+        { header: 'ÉTAT SORTIE', key: 'etat_sortie', width: 18 },
+        { header: 'ÉTAT RETOUR', key: 'etat_retour', width: 18 },
+        { header: 'DATE RETOUR RÉELLE', key: 'date_eff', width: 18 },
+        { header: 'DESTINATION RETOUR', key: 'dest', width: 20 },
+        { header: 'COMMENTAIRE RETOUR', key: 'comm_ret', width: 30 },
+        { header: 'COMMENTAIRE SORTIE', key: 'comm', width: 30 },
+        { header: 'PV RÉCEPTION', key: 'pv', width: 20 }
       ];
-
-      const headerRow = worksheet.getRow(1);
-      headerRow.height = 30;
-      headerRow.eachCell((cell) => {
-        cell.font = { bold: true, color: { argb: 'FFFFFF' }, size: 11 };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '006400' } };
-        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      const hdr = ws.getRow(1);
+      hdr.height = 30;
+      hdr.eachCell(c => {
+        c.font = { bold: true, color: { argb: 'FFFFFF' }, size: 11 };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '16a34a' } };
+        c.alignment = { vertical: 'middle', horizontal: 'center' };
+        c.border = {
+          top: { style: 'thin' }, left: { style: 'thin' }, 
+          bottom: { style: 'thin' }, right: { style: 'thin' }
+        };
       });
-
-      filteredAffectations.forEach((aff, index) => {
-        const row = worksheet.addRow({
-          materiel: aff.Materiel?.libelle || '—',
+      filteredAffectations.forEach((aff, i) => {
+        const row = ws.addRow({
+          materiel: aff.Materiel?.libelle || 'Non affecté',
           serie: aff.Materiel?.numero_serie || '—',
+          type: aff.Materiel?.TypeMateriel?.nom || '—',
+          marque: aff.Materiel?.Marque?.nom || '—',
           agent: aff.Agent ? `${aff.Agent.nom} ${aff.Agent.prenom}` : '—',
           matricule: aff.Agent?.matricule || '—',
-          service: aff.Agent?.service || '—',
-          projet: aff.Projet?.nom || aff.Agent?.projet?.nom || '—',
+          projet: aff.projet?.nom || '—',
           date: aff.date_affectation ? new Date(aff.date_affectation).toLocaleDateString('fr-FR') : '—',
-          statut: getStatutLabel(aff.statut)
+          date_ret: aff.date_retour ? new Date(aff.date_retour).toLocaleDateString('fr-FR') : '—',
+          statut: aff.statut === 'en_cours' ? 'En cours' : aff.statut === 'termine' ? 'Terminé' : 'Annulé',
+          etat_sortie: aff.etatSortie?.libelle || '—',
+          etat_retour: aff.etatRetour?.libelle || '—',
+          date_eff: aff.date_retour_effective ? new Date(aff.date_retour_effective).toLocaleDateString('fr-FR') : '—',
+          dest: aff.destination_retour || '—',
+          comm_ret: aff.commentaire_retour || '—',
+          comm: aff.commentaire || '—',
+          pv: aff.pv_reception || '—'
         });
         row.height = 25;
         row.alignment = { vertical: 'middle' };
-        if (index % 2 === 0) {
-          row.eachCell((cell) => {
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F2F2F2' } };
-          });
-        }
+        row.eachCell(c => {
+          c.border = {
+            top: { style: 'thin', color: { argb: 'E2E8F0' } },
+            left: { style: 'thin', color: { argb: 'E2E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'E2E8F0' } },
+            right: { style: 'thin', color: { argb: 'E2E8F0' } }
+          };
+          if (i % 2 === 0) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F8FAFC' } };
+        });
       });
-
-      const buffer = await workbook.xlsx.writeBuffer();
-      saveAs(new Blob([buffer]), `Affectations_${new Date().toISOString().split('T')[0]}.xlsx`);
+      const buf = await wb.xlsx.writeBuffer();
+      saveAs(new Blob([buf]), `Affectations_${new Date().toISOString().split('T')[0]}.xlsx`);
       showSnackbar('Export Excel réussi');
-    } catch (error) {
-      console.error('Export Error:', error);
-      showSnackbar('Erreur lors de l\'export', 'error');
-    } finally {
-      setLoading(false);
-    }
+    } catch (e) { showSnackbar('Erreur export', 'error'); }
+    finally { setLoading(false); }
   };
 
-  const handleChangePage = (event, newPage) => {
-    setPage(newPage);
-  };
-
-  const handleChangeRowsPerPage = (event) => {
-    setRowsPerPage(parseInt(event.target.value, 10));
-    setPage(0);
-  };
-
-  const getStatutLabel = (statut) => {
-    switch (statut) {
-      case 'en_cours': return 'En cours';
-      case 'termine': return 'Terminé';
-      case 'annule': return 'Annulé';
-      default: return statut;
-    }
-  };
-
-  const getStatutColor = (statut) => {
-    switch (statut) {
-      case 'en_cours': return '#3b82f6';
-      case 'termine': return '#10b981';
-      case 'annule': return '#ef4444';
-      default: return '#999';
-    }
-  };
-
-  const columns = useMemo(() => [
-    {
-      field: 'Materiel',
-      headerName: 'Matériel',
-      flex: 1,
-      minWidth: 160,
-      sortable: false,
-      disableColumnMenu: true,
-      valueGetter: (value, row) => {
-        if (!row) return '—';
-        if (row.Materiel) {
-          return `${row.Materiel.libelle} (${row.Materiel.numero_serie})`;
-        }
-        const materiel = materiels.find(m => m.id === row.materiel_id);
-        return materiel ? `${materiel.libelle} (${materiel.numero_serie})` : '—';
-      }
-    },
-    {
-      field: 'Agent',
-      headerName: 'Agent',
-      flex: 1,
-      minWidth: 140,
-      sortable: false,
-      disableColumnMenu: true,
-      valueGetter: (value, row) => {
-        if (!row || !row.Agent) return '—';
-        return `${row.Agent.nom} ${row.Agent.prenom}`;
-      }
-    },
-    {
-      field: 'service',
-      headerName: 'Service',
-      width: 150,
-      valueGetter: (value, row) => row.Agent?.service || '—'
-    },
-    {
-      field: 'Projet',
-      headerName: 'Projet',
-      flex: 1,
-      minWidth: 120,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        const row = params.row;
-        if (!row) return '—';
-
-        // 1. Essayer Projet direct (si inclus dans l'affectation)
-        if (row.Projet?.nom) return row.Projet.nom;
-
-        // 2. Essayer Projet de l'Agent (le plus probable ici)
-        if (row.Agent?.projet?.nom) return row.Agent.projet.nom;
-
-        // 3. Fallback sur les données locales si chargées
-        const pId = row.projet_id || row.id_projet || row.Agent?.projet_id;
-        if (pId && projets?.length > 0) {
-          const p = projets.find(item => item.id === pId);
-          if (p) return p.nom;
-        }
-
-        return '—';
-      }
-    },
-    {
-      field: 'date_affectation',
-      headerName: 'Date',
-      flex: 1,
-      minWidth: 100,
-      sortable: false,
-      disableColumnMenu: true,
-      valueGetter: (value, row) => {
-        if (!row || !row.date_affectation) return '—';
-        return new Date(row.date_affectation).toLocaleDateString('fr-FR');
-      }
-    },
-    {
-      field: 'statut',
-      headerName: 'Statut',
-      flex: 1,
-      minWidth: 90,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        const color = getStatutColor(params.value);
-        return (
-          <Chip
-            label={getStatutLabel(params.value)}
-            size="small"
-            sx={{
-              bgcolor: `${color}20`,
-              color: color,
-              fontWeight: 500,
-              fontSize: '0.75rem',
-              height: 24
-            }}
-          />
-        );
-      }
-    },
-    {
-      field: 'actions',
-      headerName: 'Actions',
-      flex: 1,
-      minWidth: 130,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => (
-        <Stack direction="row" spacing={0.5} justifyContent="center">
-          <Tooltip title="Voir détails">
-            <IconButton color="info" size="small" onClick={() => handleOpenModal('view', params.row)}>
-              <ViewIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-
-          {userRole !== 'user' && (
-            <Tooltip title="Modifier">
-              <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-
-          {userRole !== 'user' && (
-            <Tooltip title="Supprimer">
-              <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-        </Stack>
-      )
-    }
-  ], [materiels, agents, projets]);
+  const getStatutColor = (s) => s === 'en_cours' ? '#3b82f6' : s === 'termine' ? '#10b981' : '#ef4444';
+  const getStatutLabel = (s) => s === 'en_cours' ? 'En cours' : s === 'termine' ? 'Terminé' : 'Annulé';
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <TextField
-          variant="outlined"
-          placeholder="Rechercher une affectation..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon sx={{ color: '#999' }} />
-              </InputAdornment>
-            ),
-            sx: { borderRadius: 2, width: 300 }
-          }}
-          size="small"
+    <>
+      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh', width: '100%', overflow: 'auto' }}>
+        <DataTable
+          containerClassName="force-scrollbar"
+          minWidth="1100px"
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder="Rechercher une affectation..."
+          primaryAction={{ label: "Nouvelle Affectation", onClick: () => handleOpenModal('add') }}
+          secondaryAction={{ label: "Export Excel", onClick: handleExport }}
+          filters={userRole === 'admin' && (
+            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 px-3 h-11 shadow-sm">
+              <Filter size={16} className="text-slate-400" />
+              <select
+                value={serviceFilter}
+                onChange={(e) => setServiceFilter(e.target.value)}
+                className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
+              >
+                <option value="ALL">TOUS LES SERVICES</option>
+                <option value="SONABEL">SONABEL</option>
+                <option value="PEDCEL">PEDCEL</option>
+              </select>
+            </div>
+          )}
+          columns={[
+            {
+              field: 'materiel', headerName: 'Équipement',
+              width: '160px',
+              renderCell: ({ row }) => (
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400">
+                    <ComputerIcon size={20} />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className={row.Materiel ? "font-bold text-slate-900 leading-tight" : "text-slate-300 italic text-sm"}>
+                      {row.Materiel?.libelle || 'Non affecté'}
+                    </span>
+                    {row.Materiel && (
+                      <span className="text-[11px] text-slate-400 font-black uppercase tracking-widest mt-0.5">
+                        {row.Materiel.numero_serie}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )
+            },
+            {
+              field: 'agent', headerName: 'Responsable',
+              width: '160px',
+              renderCell: ({ row }) => (
+                <div className="flex flex-col">
+                  <span className="font-bold text-slate-800 leading-tight">{row.Agent ? `${row.Agent.nom} ${row.Agent.prenom}` : '—'}</span>
+                  <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">{row.Agent?.matricule || '—'}</span>
+                </div>
+              )
+            },
+            {
+              field: 'projet', headerName: 'Projet',
+              width: '140px',
+              renderCell: ({ row }) => (
+                <span className="text-[13px] font-bold text-slate-900 uppercase tracking-widest leading-none">
+                  {row.projet?.nom || '—'}
+                </span>
+              )
+            },
+            {
+              field: 'service', headerName: 'Service',
+              width: '90px',
+              renderCell: ({ row }) => (
+                <span className="text-[11px] text-slate-500 font-medium bg-slate-50 px-2 py-0.5 rounded uppercase tracking-wider">
+                  {row.Agent?.service || row.service || '—'}
+                </span>
+              )
+            },
+            {
+              field: 'etat', headerName: 'État Sortie',
+              width: '100px',
+              renderCell: ({ row }) => {
+                const es = row.etatSortie;
+                return es ? (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase"
+                    style={{ backgroundColor: `${es.couleur || '#999'}20`, color: es.couleur || '#999' }}>
+                    {es.libelle}
+                  </span>
+                ) : <span className="text-slate-400 text-xs">—</span>;
+              }
+            },
+            {
+              field: 'date', headerName: 'Date Affectation',
+              width: '110px',
+              renderCell: ({ row }) => {
+                const d = row.date_affectation ? new Date(row.date_affectation).toLocaleDateString('fr-FR') : '—';
+                return <span className="text-xs font-bold text-slate-600">{d}</span>;
+              }
+            },
+            {
+              field: 'statut', headerName: 'Statut',
+              width: '90px',
+              renderCell: ({ row }) => {
+                const c = getStatutColor(row.statut);
+                const isOverdue = row.statut === 'en_cours' && row.date_retour && new Date(row.date_retour) < new Date();
+                return (
+                  <div className="flex items-center gap-1">
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest leading-none"
+                      style={{ backgroundColor: `${c}15`, color: c }}>
+                      {getStatutLabel(row.statut)}
+                    </span>
+                    {isOverdue && <Clock size={14} className="text-red-500" title="Retour en retard" />}
+                  </div>
+                );
+              }
+            },
+            {
+              field: 'actions', headerName: 'Actions', headerClassName: 'text-right', cellClassName: 'text-right',
+              width: '100px',
+              renderCell: ({ row }) => (
+                <div className="flex items-center justify-end gap-1">
+                  <ActionButton onClick={() => handleOpenModal('view', row)} icon={ViewIcon} variant="view" title="Détails" />
+                  {row.statut === 'en_cours' && (
+                    <ActionButton onClick={() => handleOpenModal('view', row)} icon={CheckinIcon} variant="checkin" title="Check-in" />
+                  )}
+                  {userRole !== 'user' && (
+                    <>
+                      <ActionButton onClick={() => handleOpenModal('edit', row)} icon={EditIcon} variant="edit" title="Modifier" />
+                      {userRole === 'admin' && (
+                        <ActionButton onClick={() => setConfirmDelete({ open: true, id: row.id })} icon={DeleteIcon} variant="delete" title="Supprimer" />
+                      )}
+                    </>
+                  )}
+                </div>
+              )
+            }
+          ]}
+          data={filteredAffectations.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
+          loading={loading}
+          pagination={true}
+          currentPage={page}
+          totalPages={Math.ceil(filteredAffectations.length / rowsPerPage)}
+          rowsPerPage={rowsPerPage}
+          totalItems={filteredAffectations.length}
+          onPageChange={setPage}
+          onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
         />
-
-        <Stack direction="row" spacing={1}>
-          <Button
-            variant="outlined"
-            startIcon={<DownloadIcon />}
-            onClick={handleExport}
-            sx={{ color: '#006400', borderColor: '#006400' }}
-          >
-            Export Excel
-          </Button>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => handleOpenModal('add')}
-            sx={{ bgcolor: '#006400', '&:hover': { bgcolor: '#005000' } }}
-          >
-            Nouvelle affectation
-          </Button>
-        </Stack>
       </Box>
 
-      <Paper sx={{ width: '100%', borderRadius: 2, overflow: 'hidden' }}>
-        <DataGrid
-          rows={filteredAffectations}
-          columns={columns}
-          loading={loading}
-          disableSelectionOnClick
-          disableColumnMenu={true}
-          disableColumnFilter={true}
-          disableColumnSelector={true}
-          disableDensitySelector={true}
-          hideFooter={true}
-          disableRowSelectionOnClick={true}
-          checkboxSelection={false}
-          hideFooterSelectedRowCount={true}
-          sx={{
-            border: 'none',
-            '& .MuiDataGrid-columnHeaders': {
-              bgcolor: '#f8f9fa',
-              borderBottom: '2px solid #e0e0e0',
-              minHeight: '48px !important'
-            },
-            '& .MuiDataGrid-columnHeader': {
-              '&:focus': { outline: 'none' },
-              '&:focus-within': { outline: 'none' }
-            },
-            '& .MuiDataGrid-cell': {
-              borderBottom: '1px solid #f0f0f0',
-              '&:focus': { outline: 'none' }
-            },
-            '& .MuiDataGrid-row:hover': {
-              bgcolor: '#f5f5f5'
-            },
-            '& .MuiDataGrid-virtualScroller': {
-              overflowX: 'hidden'
-            }
-          }}
-          autoHeight
+      {modalMode === 'view' ? (
+        <AffectationDetailModal
+          open={modalOpen}
+          onClose={handleCloseModal}
+          affectation={selectedAffectation}
+          onCheckin={handleCheckin}
+          etats={etats}
         />
-
-        <Box sx={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          p: 2,
-          borderTop: '1px solid #e0e0e0',
-          bgcolor: '#f8f9fa'
-        }}>
-          <TablePagination
-            component="div"
-            count={filteredAffectations.length}
-            page={page}
-            onPageChange={handleChangePage}
-            rowsPerPage={rowsPerPage}
-            onRowsPerPageChange={handleChangeRowsPerPage}
-            rowsPerPageOptions={[5, 10, 25]}
-            labelRowsPerPage=""
-            labelDisplayedRows={({ from, to, count }) => `${from}-${to} sur ${count}`}
-            sx={{
-              '& .MuiTablePagination-select': { borderRadius: 1 },
-              '& .MuiTablePagination-selectLabel': { display: 'none' },
-              '& .MuiTablePagination-displayedRows': { mb: 0 }
-            }}
-          />
-        </Box>
-      </Paper>
-
-      <FormModal
-        open={modalOpen}
-        onClose={handleCloseModal}
-        title={
-          modalMode === 'add' ? 'Nouvelle affectation' :
-            modalMode === 'edit' ? 'Modifier l\'affectation' :
-              'Détails de l\'affectation'
-        }
-        onSubmit={modalMode !== 'view' ? handleSubmit : null}
-        submitText={modalMode === 'add' ? 'Créer' : modalMode === 'edit' ? 'Modifier' : ''}
-        maxWidth="md"
-      >
+      ) : (
         <AffectationModal
+          open={modalOpen}
+          onClose={handleCloseModal}
           mode={modalMode}
           initialData={selectedAffectation}
+          onSave={handleSubmit}
           agents={agents}
           materiels={materiels}
           projets={projets}
+          etats={etats}
         />
-      </FormModal>
+      )}
 
       <ConfirmDialog
         open={confirmDelete.open}
         title="Confirmation de suppression"
         message="Voulez-vous vraiment supprimer cette affectation ?"
-        confirmText="Oui"
-        cancelText="Non"
+        confirmText="Oui" cancelText="Non"
         onConfirm={async () => {
           try {
             await affectationService.delete(confirmDelete.id);
             showSnackbar('Affectation supprimée avec succès');
             loadAllData();
-          } catch (error) {
-            showSnackbar('Erreur lors de la suppression', 'error');
-          } finally {
-            setConfirmDelete({ open: false, id: null });
-          }
+          } catch (e) { showSnackbar('Erreur lors de la suppression', 'error'); }
+          finally { setConfirmDelete({ open: false, id: null }); }
         }}
         onCancel={() => setConfirmDelete({ open: false, id: null })}
       />
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
+      <Snackbar open={snackbar.open} autoHideDuration={3000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+        <Alert onClose={() => setSnackbar({ ...snackbar, open: false })} severity={snackbar.severity} sx={{ width: '100%' }}>
           {snackbar.message}
         </Alert>
       </Snackbar>
-    </Box>
+    </>
   );
 };
 

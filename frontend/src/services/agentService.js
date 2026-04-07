@@ -3,8 +3,9 @@ import api from './api';
 
 const agentService = {
   // Récupérer tous les agents
-  getAll: async () => {
-    const response = await api.get('/agents'); 
+  getAll: async (service = null) => {
+    const url = service ? `/agents?service=${service}` : '/agents';
+    const response = await api.get(url); 
     return response.data;
   },
 

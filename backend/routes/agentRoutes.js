@@ -10,6 +10,6 @@ router.get('/:id', filterByService, agentController.getAgentById);
 
 router.post('/', protect, authorize('admin', 'manager', 'user'), agentController.createAgent);
 router.put('/:id', authorize('admin', 'manager'), agentController.updateAgent);
-router.delete('/:id', authorize('admin', 'manager'), agentController.deleteAgent);
+router.delete('/:id', admin, agentController.deleteAgent);
 
 module.exports = router;

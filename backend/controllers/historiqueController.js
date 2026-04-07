@@ -1,5 +1,5 @@
 // controllers/historiqueController.js
-const { Historique, Materiel, Agent, Projet } = require('../models');
+const { Historique, Materiel, Agent, Projet, Marque, TypeMateriel } = require('../models');
 const { Op } = require('sequelize');
 
 // Récupérer tout l'historique
@@ -30,7 +30,14 @@ exports.getAll = async (req, res) => {
     const historiques = await Historique.findAndCountAll({
       where,
       include: [
-        { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] },
+        { 
+          model: Materiel, 
+          attributes: ['id', 'libelle', 'numero_serie'],
+          include: [
+            { model: Marque, attributes: ['nom'] },
+            { model: TypeMateriel, attributes: ['nom'] }
+          ]
+        },
         { model: Agent, as: 'ancienAgent', attributes: ['id', 'nom', 'prenom', 'matricule'] },
         { model: Agent, as: 'nouvelAgent', attributes: ['id', 'nom', 'prenom', 'matricule'] },
         { model: Projet, as: 'ancienProjet', attributes: ['id', 'nom', 'description'] },
@@ -59,7 +66,14 @@ exports.getByMateriel = async (req, res) => {
     const historiques = await Historique.findAll({
       where: { materiel_id: req.params.id },
       include: [
-        { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] },
+        { 
+          model: Materiel, 
+          attributes: ['id', 'libelle', 'numero_serie'],
+          include: [
+            { model: Marque, attributes: ['nom'] },
+            { model: TypeMateriel, attributes: ['nom'] }
+          ]
+        },
         { model: Agent, as: 'ancienAgent', attributes: ['id', 'nom', 'prenom'] },
         { model: Agent, as: 'nouvelAgent', attributes: ['id', 'nom', 'prenom'] },
         { model: Projet, as: 'ancienProjet', attributes: ['id', 'nom'] },
@@ -81,7 +95,14 @@ exports.getByType = async (req, res) => {
     const historiques = await Historique.findAll({
       where: { type_mouvement: type },
       include: [
-        { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] },
+        { 
+          model: Materiel, 
+          attributes: ['id', 'libelle', 'numero_serie'],
+          include: [
+            { model: Marque, attributes: ['nom'] },
+            { model: TypeMateriel, attributes: ['nom'] }
+          ]
+        },
         { model: Agent, as: 'ancienAgent', attributes: ['id', 'nom', 'prenom'] },
         { model: Agent, as: 'nouvelAgent', attributes: ['id', 'nom', 'prenom'] },
         { model: Projet, as: 'ancienProjet', attributes: ['id', 'nom'] },
@@ -103,7 +124,14 @@ exports.export = async (req, res) => {
 
     const historiques = await Historique.findAll({
       include: [
-        { model: Materiel, attributes: ['libelle', 'numero_serie'] },
+        { 
+          model: Materiel, 
+          attributes: ['libelle', 'numero_serie'],
+          include: [
+            { model: Marque, attributes: ['nom'] },
+            { model: TypeMateriel, attributes: ['nom'] }
+          ]
+        },
         { model: Agent, as: 'ancienAgent', attributes: ['nom', 'prenom'] },
         { model: Agent, as: 'nouvelAgent', attributes: ['nom', 'prenom'] },
         { model: Projet, as: 'ancienProjet', attributes: ['nom'] },

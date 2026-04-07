@@ -1,47 +1,49 @@
 // pages/agents/index.jsx
-
 import React, { useState, useEffect } from 'react';
-
 import {
-
   Box,
-
   Button,
-
   Paper,
-
   Typography,
-
   IconButton,
-
   Tooltip,
-
   Snackbar,
-
   Alert,
-
   InputAdornment,
-
   TextField,
-
   TablePagination,
-
-  Stack
-
+  Stack,
+  Chip
 } from '@mui/material';
-
-import { DataGrid } from '@mui/x-data-grid';
-
-import { frFR } from '@mui/x-data-grid/locales';
-
-import {
-  Add as AddIcon,
-  Edit as EditIcon,
-  Delete as DeleteIcon,
-  Visibility as ViewIcon,
+import { 
+  Eye as ViewIcon, 
+  Edit2 as EditIcon, 
+  Trash2 as DeleteIcon,
   Search as SearchIcon,
-  Download as DownloadIcon
-} from '@mui/icons-material';
+  Download as DownloadIcon,
+  Plus as AddIcon,
+  User as UserIcon,
+  Filter
+} from 'lucide-react';
+import { DataTable } from '../../components';
+
+const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
+  const variants = {
+    view: "text-fleet hover:bg-fleet",
+    edit: "text-amber-500 hover:bg-amber-500",
+    delete: "text-red-500 hover:bg-red-500"
+  };
+  
+  return (
+    <button
+      onClick={onClick}
+      className={`p-2 rounded-lg transition-all duration-200 hover:text-white ${variants[variant] || 'text-slate-400 hover:bg-slate-100'}`}
+      title={title}
+    >
+      <Icon size={18} />
+    </button>
+  );
+};
 
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
@@ -52,7 +54,8 @@ import FormModal from '../../components/Modals/FormModal';
 
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 
-import AgentModal from './AgentModal';
+import AgentModalModernV2 from './AgentModalModernV2';
+import AgentDetailModal from './AgentDetailModal';
 
 import agentService from '../../services/agentService';
 
@@ -81,7 +84,7 @@ const AgentsPage = ({ userRole }) => {
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
   const [searchTerm, setSearchTerm] = useState('');
-
+  const [serviceFilter, setServiceFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
 
 
@@ -97,8 +100,8 @@ const AgentsPage = ({ userRole }) => {
     setLoading(true);
 
     try {
-
-      const data = await agentService.getAll();
+      const activeService = serviceFilter === 'ALL' ? null : serviceFilter;
+      const data = await agentService.getAll(activeService);
 
       setAgents(data);
 
@@ -155,14 +158,10 @@ const AgentsPage = ({ userRole }) => {
 
 
   useEffect(() => {
-
     loadAgents();
-
     loadFonctions();
-
     loadProjets();
-
-  }, []);
+  }, [serviceFilter]);
 
 
 
@@ -276,8 +275,21 @@ const AgentsPage = ({ userRole }) => {
 
 
 
-  const handleDelete = (id) => {
-    setConfirmDelete({ open: true, id });
+  const handleDelete = (agent) => {
+    const nomComplet = `${agent.nom || ''} ${agent.prenom || ''}`.trim();
+    const matricule = agent.matricule ? ` [Matricule: ${agent.matricule}]` : '';
+    
+    let warning = `Voulez-vous vraiment supprimer l'agent ${nomComplet}${matricule} ?`;
+    
+    // Vérifier les impacts
+    const hasProject = agent.projet?.nom;
+    const hasMaterial = (agent.Affectations || []).some(a => a.statut === 'en_cours');
+
+    if (hasProject || hasMaterial) {
+      warning = `Attention : L'agent ${nomComplet}${matricule} est ${hasProject ? `affecté au projet "${agent.projet.nom}"` : ""}${hasProject && hasMaterial ? " et " : ""}${hasMaterial ? "possède du matériel en sa possession" : ""}. Sa suppression le détachera de ces données. Continuer ?`;
+    }
+
+    setConfirmDelete({ open: true, id: agent.id, message: warning });
   };
 
   const handleExport = async () => {
@@ -292,9 +304,11 @@ const AgentsPage = ({ userRole }) => {
         { header: 'PRÉNOM', key: 'prenom', width: 20 },
         { header: 'SERVICE', key: 'service', width: 20 },
         { header: 'FONCTION', key: 'fonction', width: 25 },
-        { header: 'PROJET', key: 'projet', width: 25 },
+        { header: 'PROJET ACTUEL', key: 'projet', width: 25 },
         { header: 'TÉLÉPHONE', key: 'telephone', width: 15 },
-        { header: 'EMAIL', key: 'email', width: 30 }
+        { header: 'EMAIL', key: 'email', width: 30 },
+        { header: 'DATE NAISSANCE', key: 'date_n', width: 15 },
+        { header: 'MATÉRIEL EN POSSESSION', key: 'materiel', width: 40 }
       ];
 
       const headerRow = worksheet.getRow(1);
@@ -303,9 +317,18 @@ const AgentsPage = ({ userRole }) => {
         cell.font = { bold: true, color: { argb: 'FFFFFF' }, size: 11 };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '006400' } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = {
+          top: { style: 'thin' }, left: { style: 'thin' }, 
+          bottom: { style: 'thin' }, right: { style: 'thin' }
+        };
       });
 
       filteredAgents.forEach((agent, index) => {
+        const matList = (agent.Affectations || [])
+          .filter(a => a.statut === 'en_cours' && a.Materiel)
+          .map(a => `${a.Materiel.libelle} (${a.Materiel.numero_serie})`)
+          .join(', ');
+
         const row = worksheet.addRow({
           matricule: agent.matricule || '—',
           nom: agent.nom || '—',
@@ -314,15 +337,23 @@ const AgentsPage = ({ userRole }) => {
           fonction: agent.Fonction?.nom || agent.fonction || '—',
           projet: agent.projet?.nom || '—',
           telephone: agent.telephone || '—',
-          email: agent.email || '—'
+          email: agent.email || '—',
+          date_n: agent.date_naissance ? new Date(agent.date_naissance).toLocaleDateString('fr-FR') : '—',
+          materiel: matList || 'Aucun'
         });
         row.height = 25;
         row.alignment = { vertical: 'middle' };
-        if (index % 2 === 0) {
-          row.eachCell((cell) => {
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F2F2F2' } };
-          });
-        }
+        row.eachCell((cell) => {
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'E2E8F0' } },
+            left: { style: 'thin', color: { argb: 'E2E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'E2E8F0' } },
+            right: { style: 'thin', color: { argb: 'E2E8F0' } }
+          };
+          if (index % 2 === 0) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F8FAFC' } };
+          }
+        });
       });
 
       const buffer = await workbook.xlsx.writeBuffer();
@@ -397,7 +428,7 @@ const AgentsPage = ({ userRole }) => {
     },
     {
       field: 'projet',
-      headerName: 'Projet',
+      headerName: 'Projet Actuel',
       width: 180,
       sortable: false,
       disableColumnMenu: true,
@@ -457,7 +488,7 @@ const AgentsPage = ({ userRole }) => {
           )}
           {userRole !== 'user' && (
             <Tooltip title="Supprimer">
-              <IconButton color="error" size="small" onClick={() => handleDelete(params.row.id)}>
+              <IconButton color="error" size="small" onClick={() => handleDelete(params.row)}>
                 <DeleteIcon fontSize="small" />
               </IconButton>
             </Tooltip>
@@ -470,314 +501,193 @@ const AgentsPage = ({ userRole }) => {
 
 
   return (
-
-    <Box sx={{ p: 3 }}>
-
-
-
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-
-        <TextField
-
-          variant="outlined"
-
-          placeholder="Rechercher un agent..."
-
-          value={searchTerm}
-
-          onChange={(e) => setSearchTerm(e.target.value)}
-
-          InputProps={{
-
-            startAdornment: (
-
-              <InputAdornment position="start">
-
-                <SearchIcon sx={{ color: '#2196f3' }} />
-
-              </InputAdornment>
-
-            ),
-
-            sx: { 
-              borderRadius: 2, 
-              width: 300,
-              '& .MuiOutlinedInput-root': {
-                '& fieldset': {
-                  borderColor: '#2196f3',
-                  borderWidth: '1px'
-                },
-                '&:hover fieldset': {
-                  borderColor: '#1976d2',
-                  borderWidth: '1px'
-                },
-                '&.Mui-focused fieldset': {
-                  borderColor: '#1976d2',
-                  borderWidth: '2px'
-                }
-              }
-            }
-
+    <>
+      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh' }}>
+        <DataTable
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder="Rechercher un agent (nom, matricule, tel...)"
+          primaryAction={{
+            label: "Nouvel Agent",
+            onClick: () => handleOpenModal('add')
           }}
-
-          size="small"
-
+          secondaryAction={{
+            label: "Export Excel",
+            onClick: handleExport
+          }}
+          filters={userRole === 'admin' && (
+            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 px-3 h-11 shadow-sm">
+              <Filter size={16} className="text-slate-400" />
+              <select
+                value={serviceFilter}
+                onChange={(e) => setServiceFilter(e.target.value)}
+                className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
+              >
+                <option value="ALL">TOUS LES SERVICES</option>
+                <option value="SONABEL">SONABEL</option>
+                <option value="PEDCEL">PEDCEL</option>
+              </select>
+            </div>
+          )}
+          columns={[
+            {
+              field: 'matricule',
+              headerName: 'Matricule',
+              renderCell: ({ row }) => (
+                <span className="text-[11px] font-black text-slate-500 bg-slate-100 dark:bg-slate-800/50 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                  {row.matricule || '—'}
+                </span>
+              )
+            },
+            {
+              field: 'agent',
+              headerName: 'Agent',
+              renderCell: ({ row }) => (
+                <span className="font-bold text-slate-900 dark:text-white">
+                  {row.nom} {row.prenom}
+                </span>
+              )
+            },
+            {
+              field: 'fonction',
+              headerName: 'Fonction',
+              renderCell: ({ row }) => (
+                <span className="text-slate-600 dark:text-slate-300 font-medium">
+                  {row.Fonction?.nom || row.fonction || '—'}
+                </span>
+              )
+            },
+            {
+              field: 'service',
+              headerName: 'Service',
+              renderCell: ({ row }) => (
+                <span className="text-slate-500 dark:text-slate-400 font-medium">
+                  {row.service || '—'}
+                </span>
+              )
+            },
+            {
+              field: 'projet',
+              headerName: 'Projet Actuel',
+              renderCell: ({ row }) => {
+                const projetNom = row.projet?.nom || row.projet_nom;
+                return projetNom ? (
+                  <span className="text-slate-900 dark:text-white font-bold">{projetNom}</span>
+                ) : (
+                  <span className="text-slate-300 italic text-sm">Non affecté</span>
+                );
+              }
+            },
+            {
+              field: 'contact',
+              headerName: 'Contact',
+              renderCell: ({ row }) => (
+                <div className="flex flex-col">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{row.telephone || '—'}</span>
+                  {row.email && <span className="text-[10px] text-slate-400 truncate max-w-[120px]">{row.email}</span>}
+                </div>
+              )
+            },
+            {
+              field: 'actions',
+              headerName: 'Actions',
+              headerClassName: 'text-right',
+              cellClassName: 'text-right',
+              renderCell: ({ row }) => (
+                <div className="flex items-center justify-end gap-1">
+                  <ActionButton 
+                    onClick={() => handleOpenModal('view', row)}
+                    icon={ViewIcon}
+                    variant="view"
+                    title="Voir détails"
+                  />
+                  {userRole !== 'user' && (
+                    <>
+                      <ActionButton 
+                        onClick={() => handleOpenModal('edit', row)}
+                        icon={EditIcon}
+                        variant="edit"
+                        title="Modifier"
+                      />
+                      {userRole === 'admin' && (
+                        <ActionButton 
+                          onClick={() => handleDelete(row)}
+                          icon={DeleteIcon}
+                          variant="delete"
+                          title="Supprimer"
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
+              )
+            }
+          ]}
+          data={filteredAgents.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
+          loading={loading}
+          pagination={true}
+          currentPage={page}
+          totalPages={Math.ceil(filteredAgents.length / rowsPerPage)}
+          rowsPerPage={rowsPerPage}
+          totalItems={filteredAgents.length}
+          onPageChange={setPage}
+          onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
         />
-
-
-
-        <Stack direction="row" spacing={1}>
-          <Button
-            variant="outlined"
-            startIcon={<DownloadIcon />}
-            onClick={handleExport}
-            sx={{ color: '#006400', borderColor: '#006400' }}
-          >
-            Export Excel
-          </Button>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => handleOpenModal('add')}
-            sx={{ 
-              bgcolor: '#006400', 
-              '&:hover': { bgcolor: '#005000' },
-              boxShadow: '0 2px 4px rgba(0,100,0,0.2)',
-              fontWeight: 600,
-              px: 2
-            }}
-          >
-            Nouvel agent
-          </Button>
-        </Stack>
-
       </Box>
 
-
-
-      <Paper sx={{ width: '100%', borderRadius: 2, overflow: 'hidden' }}>
-
-        <DataGrid
-
-          rows={filteredAgents}
-
-          columns={columns}
-
-          rowCount={filteredAgents.length}
-
-          loading={loading}
-
-          disableSelectionOnClick
-
-          disableColumnMenu={true}
-
-          disableColumnFilter={true}
-
-          disableColumnSelector={true}
-
-          disableDensitySelector={true}
-
-          hideFooter={true}
-
-          getRowId={(row) => row.id}
-
-          sx={{
-
-            border: 'none',
-
-            '& .MuiDataGrid-columnHeaders': {
-
-              bgcolor: '#f8f9fa',
-
-              borderBottom: '2px solid #e0e0e0',
-
-              minHeight: '48px !important'
-
-            },
-
-            '& .MuiDataGrid-columnHeader': {
-
-              '&:focus': { outline: 'none' },
-
-              '&:focus-within': { outline: 'none' }
-
-            },
-
-            '& .MuiDataGrid-cell': {
-
-              borderBottom: '1px solid #f0f0f0',
-
-              '&:focus': { outline: 'none' }
-
-            },
-
-            '& .MuiDataGrid-row:hover': {
-
-              bgcolor: '#f5f5f5'
-
-            }
-
-          }}
-
-          autoHeight
-
+      {modalMode === 'view' ? (
+        <AgentDetailModal
+          open={modalOpen}
+          onClose={handleCloseModal}
+          agent={selectedAgent}
         />
-
-
-
-        <Box sx={{
-
-          display: 'flex',
-
-          justifyContent: 'flex-end',
-
-          alignItems: 'center',
-
-          p: 2,
-
-          borderTop: '1px solid #e0e0e0',
-
-          bgcolor: '#f8f9fa'
-
-        }}>
-
-          <TablePagination
-
-            component="div"
-
-            count={filteredAgents.length}
-
-            page={page}
-
-            onPageChange={handleChangePage}
-
-            rowsPerPage={rowsPerPage}
-
-            onRowsPerPageChange={handleChangeRowsPerPage}
-
-            rowsPerPageOptions={[5, 10, 25]}
-
-            labelRowsPerPage=""
-
-            labelDisplayedRows={({ from, to, count }) => `${from}-${to} sur ${count}`}
-
-            sx={{
-
-              '& .MuiTablePagination-select': { borderRadius: 1 },
-
-              '& .MuiTablePagination-selectLabel': { display: 'none' },
-
-              '& .MuiTablePagination-displayedRows': { mb: 0 }
-
-            }}
-
-          />
-
-        </Box>
-
-      </Paper>
-
-
-
-      <FormModal
-        open={modalOpen}
-        onClose={handleCloseModal}
-        title={
-          modalMode === 'add' ? 'Ajouter un agent' :
-            modalMode === 'edit' ? 'Modifier un agent' :
-              'Détails de l\'agent'
-        }
-        onSubmit={modalMode !== 'view' ? handleSubmit : null}
-        submitText={modalMode === 'add' ? 'Ajouter' : modalMode === 'edit' ? 'Modifier' : ''}
-        maxWidth="md"
-      >
-
-        <AgentModal
-
+      ) : (
+        <AgentModalModernV2
+          open={modalOpen}
+          onClose={handleCloseModal}
           mode={modalMode}
-
           initialData={selectedAgent}
-
           fonctions={fonctions}
-
           projets={projets}
-
+          onSave={handleSubmit}
         />
-
-      </FormModal>
-
-
+      )}
 
       <ConfirmDialog
-
         open={confirmDelete.open}
-
         title="Confirmation de suppression"
-
-        message="Voulez-vous vraiment supprimer cet agent ?"
-
+        message={confirmDelete.message || "Voulez-vous vraiment supprimer cet agent ?"}
         confirmText="Oui"
-
         cancelText="Non"
-
         onConfirm={async () => {
-
           try {
-
             await agentService.delete(confirmDelete.id);
-
             showSnackbar('Agent supprimé avec succès');
-
             loadAgents();
-
           } catch (error) {
-
             showSnackbar('Erreur lors de la suppression', 'error');
-
           } finally {
-
-            setConfirmDelete({ open: false, id: null });
-
+            setConfirmDelete({ open: false, id: null, message: '' });
           }
-
         }}
-
-        onCancel={() => setConfirmDelete({ open: false, id: null })}
-
+        onCancel={() => setConfirmDelete({ open: false, id: null, message: '' })}
       />
 
-
-
       <Snackbar
-
         open={snackbar.open}
-
         autoHideDuration={3000}
-
         onClose={() => setSnackbar({ ...snackbar, open: false })}
-
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-
       >
-
         <Alert
-
           onClose={() => setSnackbar({ ...snackbar, open: false })}
-
           severity={snackbar.severity}
-
           sx={{ width: '100%' }}
-
         >
-
           {snackbar.message}
-
         </Alert>
-
       </Snackbar>
-
-    </Box>
-
+    </>
   );
 
 };
