@@ -56,7 +56,7 @@ const FleetTabsTrigger = React.forwardRef(({ className, ...props }, ref) => (
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "pb-4 pt-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b-2 border-transparent transition-all data-[state=active]:border-fleet data-[state=active]:text-fleet",
+      "pb-4 pt-4 text-sm font-medium text-slate-400 border-b-2 border-transparent transition-all data-[state=active]:border-fleet data-[state=active]:text-fleet",
       className
     )}
     {...props}

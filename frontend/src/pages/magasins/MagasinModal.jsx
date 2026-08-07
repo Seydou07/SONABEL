@@ -2,20 +2,8 @@ import React, { useState, useEffect } from 'react';
 import FormModal from '../../components/Modals/FormModal';
 import ModernModal from '../../components/ModernModal';
 import { cn } from '../../utils/cn';
-import { MapPin, Building, Globe, FileText, Layers, Warehouse as WarehouseIcon } from 'lucide-react';
+import { Building } from 'lucide-react';
 import { labelClass, inputClass, Card, SectionTitle, SearchableSelect, textareaClass, DetailCard, Row, FermerButton } from '../../components/form/FormFields';
-
-const InfoRow = ({ label, value, icon: Icon }) => (
-  <div className="flex justify-between items-center py-3 border-b border-slate-50 dark:border-slate-800/50 last:border-0 group">
-    <div className="flex items-center gap-3">
-      <div className="w-8 h-8 rounded-lg bg-slate-50 dark:bg-slate-900 flex items-center justify-center text-slate-400 group-hover:text-fleet transition-all">
-        {Icon && <Icon size={14} />}
-      </div>
-      <span className="text-xs font-semibold text-slate-500">{label}</span>
-    </div>
-    <span className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-tight">{value || '—'}</span>
-  </div>
-);
 
 const MagasinModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
   const [formData, setFormData] = useState({
@@ -97,20 +85,10 @@ const MagasinModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
         actions={<FermerButton onClick={onClose} />}
       >
         <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 overflow-hidden">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-6 p-6">
-              <div className="w-24 h-24 rounded-2xl bg-fleet/10 border-2 border-fleet/20 flex items-center justify-center shrink-0">
-                <WarehouseIcon size={36} className="text-fleet" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-2 flex items-center gap-2">
-                  <MapPin size={13} /> Désignation du Magasin
-                </p>
-                <h3 className="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight leading-tight">
-                  {formData.nom || '—'}
-                </h3>
-              </div>
-            </div>
+          <div className="pb-1">
+            <h3 className="text-xl font-semibold text-slate-900 dark:text-white leading-tight">
+              {formData.nom || '—'}
+            </h3>
           </div>
 
           <DetailCard title="Emplacement & Géo">
@@ -134,12 +112,6 @@ const MagasinModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
             </div>
           </DetailCard>
 
-          <div className="flex gap-3 p-4 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
-            <FileText size={16} className="text-slate-400 shrink-0 mt-0.5" />
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Toutes les immobilisations rattachées à ce magasin sont répertoriées dans l'inventaire général.
-            </p>
-          </div>
         </div>
       </ModernModal>
     );

@@ -1,11 +1,6 @@
 // pages/types/index.jsx
 import React, { useState, useEffect } from 'react';
 import {
-  Box,
-  Snackbar,
-  Alert
-} from '@mui/material';
-import {
   Plus as AddIcon,
   Edit2 as EditIcon,
   Trash2 as DeleteIcon,
@@ -14,6 +9,7 @@ import {
 
 import { DataTable } from '../../components';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
+import Toast from '../../components/Toast';
 import TypeModal from './TypeModal';
 import api from '../../services/api';
 
@@ -109,7 +105,7 @@ const TypesPage = () => {
 
   return (
     <>
-      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh' }}>
+      <div className="min-h-full">
         <div className="max-w-4xl mx-auto">
           <DataTable
             searchTerm={searchTerm}
@@ -168,7 +164,7 @@ const TypesPage = () => {
               onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
           />
         </div>
-      </Box>
+      </div>
 
       <TypeModal
         open={modalOpen}
@@ -198,20 +194,7 @@ const TypesPage = () => {
         onCancel={() => setConfirmDelete({ open: false, id: null })}
       />
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      <Toast snackbar={snackbar} onClose={() => setSnackbar({ ...snackbar, open: false })} />
     </>
   );
 };

@@ -28,7 +28,7 @@ const Projet = sequelize.define('Projet', {
     defaultValue: 'en_cours'
   },
   budget: {
-    type: DataTypes.DECIMAL(10, 2)
+    type: DataTypes.DECIMAL(15, 2)
   },
   unite_id: {
     type: DataTypes.INTEGER,

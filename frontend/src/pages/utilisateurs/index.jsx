@@ -1,6 +1,5 @@
 // pages/utilisateurs/index.jsx
 import React, { useState, useEffect } from 'react';
-import { Box, Snackbar, Alert } from '@mui/material';
 import { 
     Eye as ViewIcon, 
     Edit2 as EditIcon, 
@@ -12,6 +11,7 @@ import {
 
 import { DataTable } from '../../components';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
+import Toast from '../../components/Toast';
 import userService from '../../services/userService';
 import projetService from '../../services/projetService';
 import UserModal from './UserModal';
@@ -136,92 +136,12 @@ const UtilisateursPage = () => {
         }
     };
 
-    const columns = [
-        {
-            field: 'nom_complet',
-            headerName: 'Nom complet',
-            flex: 1.5,
-            sortable: false,
-            disableColumnMenu: true,
-            renderCell: (params) => (
-                <Box>
-                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                        {params.row.nom} {params.row.prenom}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                        @{params.row.username}
-                    </Typography>
-                </Box>
-            )
-        },
-        {
-            field: 'email',
-            headerName: 'Email',
-            flex: 1.2,
-            sortable: false,
-            disableColumnMenu: true
-        },
-        {
-            field: 'role',
-            headerName: 'Rôle',
-            flex: 0.8,
-            sortable: false,
-            disableColumnMenu: true,
-            renderCell: (params) => (
-                <Chip
-                    label={getRoleLabel(params.value)}
-                    size="small"
-                    sx={{
-                        bgcolor: `${getRoleColor(params.value)}15`,
-                        color: getRoleColor(params.value),
-                        fontWeight: 600,
-                        fontSize: '0.7rem',
-                        border: `1px solid ${getRoleColor(params.value)}40`
-                    }}
-                />
-            )
-        },
-        {
-            field: 'projet',
-            headerName: 'Projet',
-            flex: 1,
-            sortable: false,
-            disableColumnMenu: true,
-            renderCell: (params) => params.row.Projet?.nom || 'SONABEL'
-        },
-        {
-            field: 'actions',
-            headerName: 'Actions',
-            flex: 0.8,
-            sortable: false,
-            disableColumnMenu: true,
-            renderCell: (params) => (
-                <Stack direction="row" spacing={0.5} justifyContent="center">
-                    <Tooltip title="Voir détails">
-                        <IconButton color="info" size="small" onClick={() => handleOpenModal('view', params.row)}>
-                            <ViewIcon fontSize="small" />
-                        </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Modifier">
-                        <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-                            <EditIcon fontSize="small" />
-                        </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Supprimer">
-                        <IconButton color="error" size="small" onClick={() => setConfirmDelete({ open: true, id: params.row.id })}>
-                            <DeleteIcon fontSize="small" />
-                        </IconButton>
-                    </Tooltip>
-                </Stack>
-            )
-        }
-    ];
 
     const isReadOnly = modalMode === 'view';
 
     return (
         <>
-            <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh' }}>
+            <div className="min-h-full">
                 <DataTable
                     searchTerm={searchTerm}
                     onSearchChange={setSearchTerm}
@@ -243,7 +163,7 @@ const UtilisateursPage = () => {
                                         <span className="font-bold text-slate-900 dark:text-white leading-tight">
                                             {row.nom} {row.prenom}
                                         </span>
-                                        <span className="text-[11px] text-slate-400 font-medium">@{row.username}</span>
+                                        <span className="text-xs text-slate-400 font-medium">@{row.username}</span>
                                     </div>
                                 </div>
                             )
@@ -254,7 +174,7 @@ const UtilisateursPage = () => {
                             renderCell: ({ row }) => (
                                 <div className="flex flex-col">
                                     <span className="text-slate-600 dark:text-slate-300 font-medium">{row.email}</span>
-                                    <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">{row.Projet?.nom || 'SONABEL (Global)'}</span>
+                                    <span className="text-xs text-slate-500">{row.Projet?.nom || 'SONABEL (Global)'}</span>
                                 </div>
                             )
                         },
@@ -265,7 +185,7 @@ const UtilisateursPage = () => {
                                 const color = getRoleColor(row.role);
                                 return (
                                     <span 
-                                        className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider leading-none"
+                                        className="inline-flex items-center px-2.5 py-1 rounded-lg text-sm font-medium leading-none"
                                         style={{ backgroundColor: `${color}15`, color: color }}
                                     >
                                         {getRoleLabel(row.role)}
@@ -312,7 +232,7 @@ const UtilisateursPage = () => {
                     onPageChange={setPage}
                     onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
                 />
-            </Box>
+            </div>
 
             <UserModal
                 open={modalOpen}
@@ -343,20 +263,7 @@ const UtilisateursPage = () => {
                 onCancel={() => setConfirmDelete({ open: false, id: null })}
             />
 
-            <Snackbar
-                open={snackbar.open}
-                autoHideDuration={3000}
-                onClose={() => setSnackbar({ ...snackbar, open: false })}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-            >
-                <Alert
-                    onClose={() => setSnackbar({ ...snackbar, open: false })}
-                    severity={snackbar.severity}
-                    sx={{ width: '100%' }}
-                >
-                    {snackbar.message}
-                </Alert>
-            </Snackbar>
+            <Toast snackbar={snackbar} onClose={() => setSnackbar({ ...snackbar, open: false })} />
         </>
     );
 };

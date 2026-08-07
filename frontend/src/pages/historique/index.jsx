@@ -1,11 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Box,
-  Snackbar,
-  Alert,
-  Chip
-} from '@mui/material';
-import {
   Search as SearchIcon,
   Download as DownloadIcon,
   ArrowLeftRight as SwapIcon,
@@ -18,8 +12,10 @@ import {
 } from 'lucide-react';
 
 import { DataTable } from '../../components';
+import Toast from '../../components/Toast';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
+import { wrapRowHeight } from '../../utils/excel';
 
 import historiqueService from '../../services/historiqueService';
 import api from '../../services/api';
@@ -111,6 +107,7 @@ const HistoriquePage = () => {
     try {
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet('Historique');
+      worksheet.views = [{ state: 'frozen', ySplit: 1 }];
       worksheet.columns = [
         { header: 'DATE', key: 'date', width: 15 },
         { header: 'TYPE', key: 'type', width: 15 },
@@ -125,15 +122,36 @@ const HistoriquePage = () => {
         cell.font = { bold: true, color: { argb: 'FFFFFF' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '003366' } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = {
+          top: { style: 'thin' }, left: { style: 'thin' },
+          bottom: { style: 'thin' }, right: { style: 'thin' }
+        };
       });
-      data.forEach((item) => {
-        worksheet.addRow({
+      data.forEach((item, index) => {
+        const dataRow = {
           date: new Date(item.date_mouvement).toLocaleString('fr-FR'),
           type: getTypeLabel(item.type_mouvement).toUpperCase(),
           description: buildDescription(item),
           materiel: item.Materiel?.libelle || '—',
           agent: item.nouvelAgent ? `${item.nouvelAgent.nom} ${item.nouvelAgent.prenom}` : (item.ancienAgent ? `${item.ancienAgent.nom} ${item.ancienAgent.prenom}` : '—'),
           commentaire: item.commentaire || '—'
+        };
+        const row = worksheet.addRow(dataRow);
+        row.height = wrapRowHeight(
+          worksheet.columns.map(c => dataRow[c.key]),
+          worksheet.columns.map(c => c.width)
+        );
+        row.alignment = { vertical: 'middle', wrapText: true };
+        row.eachCell((cell) => {
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'E2E8F0' } },
+            left: { style: 'thin', color: { argb: 'E2E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'E2E8F0' } },
+            right: { style: 'thin', color: { argb: 'E2E8F0' } }
+          };
+          if (index % 2 === 0) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F8FAFC' } };
+          }
         });
       });
       const buffer = await workbook.xlsx.writeBuffer();
@@ -230,8 +248,8 @@ const HistoriquePage = () => {
         const date = new Date(row.date_mouvement);
         return (
           <div className="flex flex-col">
-            <span className="text-sm font-bold text-slate-900 italic tracking-tight">{date.toLocaleDateString('fr-FR')}</span>
-            <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">{date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{date.toLocaleDateString('fr-FR')}</span>
+            <span className="text-xs text-slate-400">{date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
           </div>
         );
       }
@@ -243,12 +261,9 @@ const HistoriquePage = () => {
       renderCell: ({ row }) => {
         const color = getTypeColor(row.type_mouvement);
         return (
-          <div className="flex items-center gap-2">
-            <div className="w-1.5 h-3 rounded-full" style={{ backgroundColor: color }} />
-            <span className="text-[10px] font-bold uppercase tracking-wider leading-none px-2 py-1 rounded-md border" style={{ backgroundColor: `${color}10`, color: color, borderColor: `${color}30` }}>
-              {getTypeLabel(row.type_mouvement)}
-            </span>
-          </div>
+          <span className="text-sm font-medium" style={{ color }}>
+            {getTypeLabel(row.type_mouvement)}
+          </span>
         );
       }
     },
@@ -258,8 +273,8 @@ const HistoriquePage = () => {
       width: '400px',
       renderCell: ({ row }) => (
         <div className="flex flex-col py-1 overflow-hidden">
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-tight italic leading-tight truncate max-w-[400px]">{buildDescription(row)}</span>
-          {row.commentaire && <span className="text-[10px] font-bold text-slate-400 italic truncate max-w-[400px]">{row.commentaire}</span>}
+          <span className="text-sm font-medium text-slate-700 dark:text-slate-300 leading-tight truncate max-w-[400px]">{buildDescription(row)}</span>
+          {row.commentaire && <span className="text-xs text-slate-400 truncate max-w-[400px]">{row.commentaire}</span>}
         </div>
       )
     }
@@ -267,7 +282,7 @@ const HistoriquePage = () => {
 
   return (
     <>
-      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh' }}>
+      <div className="min-h-full">
         <DataTable
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -277,7 +292,7 @@ const HistoriquePage = () => {
                 <select
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="h-11 px-3 rounded-xl bg-white border-2 border-slate-900 text-slate-900 font-bold text-xs focus:border-fleet outline-none shadow-sm"
+                className="h-9 px-3 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm focus:border-fleet focus:ring-2 focus:ring-fleet/15 outline-none transition-colors"
                 >
                 <option value="tous">Tous les types</option>
                 <option value="agent">Agents</option>
@@ -285,18 +300,18 @@ const HistoriquePage = () => {
                 <option value="affectation">Affectations</option>
                 <option value="desaffectation">Retours</option>
                 </select>
-                <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+                <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-600 px-3 h-9">
                   <Filter size={16} className="text-slate-400" />
                   <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
-                    className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer">
-                    <option value="ALL">TOUTES LES UNITÉS</option>
+                    className="bg-transparent text-sm text-slate-600 dark:text-slate-300 outline-none cursor-pointer">
+                    <option value="ALL">Toutes les unités</option>
                     {unites.map(u => (
                       <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
                     ))}
                   </select>
                 </div>
-                <input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} className="h-11 px-3 rounded-xl bg-white border-2 border-slate-900 text-slate-900 font-bold text-xs focus:border-fleet outline-none shadow-sm" />
-                <input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} className="h-11 px-3 rounded-xl bg-white border-2 border-slate-900 text-slate-900 font-bold text-xs focus:border-fleet outline-none shadow-sm" />
+                <input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} className="h-9 px-3 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm focus:border-fleet focus:ring-2 focus:ring-fleet/15 outline-none transition-colors" />
+                <input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} className="h-9 px-3 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm focus:border-fleet focus:ring-2 focus:ring-fleet/15 outline-none transition-colors" />
             </div>
           }
           primaryAction={{
@@ -315,7 +330,7 @@ const HistoriquePage = () => {
           onPageChange={setPage}
           onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
         />
-      </Box>
+      </div>
 
       <HistoriqueDetailModal
         open={detailModalOpen}
@@ -327,16 +342,7 @@ const HistoriquePage = () => {
         getTypeIcon={getTypeIcon}
       />
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert onClose={() => setSnackbar({ ...snackbar, open: false })} severity={snackbar.severity} sx={{ width: '100%' }}>
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      <Toast snackbar={snackbar} onClose={() => setSnackbar({ ...snackbar, open: false })} />
     </>
   );
 };

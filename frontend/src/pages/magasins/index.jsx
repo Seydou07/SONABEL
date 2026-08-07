@@ -1,17 +1,11 @@
 // pages/magasins/index.jsx
 import React, { useState, useEffect } from 'react';
 import {
-  Box,
-  Snackbar,
-  Alert
-} from '@mui/material';
-import {
   Plus as AddIcon,
   Edit2 as EditIcon,
   Trash2 as DeleteIcon,
   Eye as ViewIcon,
   MapPin as LocationIcon,
-  Warehouse as WarehouseIcon,
   Filter
 } from 'lucide-react';
 
@@ -20,6 +14,7 @@ import magasinService from '../../services/magasinService';
 import materielService from '../../services/materielService';
 import { DataTable } from '../../components';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
+import Toast from '../../components/Toast';
 import api from '../../services/api';
 
 const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
@@ -49,7 +44,6 @@ const MagasinsPage = ({ userRole }) => {
   const [modalMode, setModalMode] = useState('add');
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [searchTerm, setSearchTerm] = useState('');
-  const [magasinFilter, setMagasinFilter] = useState('ALL');
   const [unites, setUnites] = useState([]);
   const [uniteFilter, setUniteFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
@@ -90,12 +84,7 @@ const MagasinsPage = ({ userRole }) => {
   useEffect(() => {
     let result = [...magasins];
 
-    // 1. Filtrer par Magasin (Dropdown)
-    if (magasinFilter !== 'ALL') {
-      result = result.filter(m => String(m.id) === String(magasinFilter));
-    }
-
-    // 2. Filtrer par Recherche (SearchTerm)
+    // 1. Filtrer par Recherche (SearchTerm)
     if (searchTerm.trim() !== '') {
       const s = searchTerm.toLowerCase();
       result = result.filter(m =>
@@ -108,7 +97,7 @@ const MagasinsPage = ({ userRole }) => {
 
     setFilteredMagasins(result);
     setPage(0);
-  }, [searchTerm, magasinFilter, magasins]);
+  }, [searchTerm, magasins]);
 
   const showSnackbar = (message, severity = 'success') => {
     setSnackbar({ open: true, message, severity });
@@ -147,7 +136,7 @@ const MagasinsPage = ({ userRole }) => {
 
   return (
     <>
-      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh' }}>
+      <div className="min-h-full">
         <DataTable
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -158,21 +147,11 @@ const MagasinsPage = ({ userRole }) => {
           }}
           filters={userRole === 'admin' && (
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
-                <Filter size={16} className="text-slate-400" />
-                <select value={magasinFilter} onChange={(e) => setMagasinFilter(e.target.value)}
-                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
-                  <option value="ALL">TOUS LES MAGASINS</option>
-                  {magasins.map(m => (
-                    <option key={m.id} value={m.id}>{m.nom}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-600 px-3 h-9">
                 <Filter size={16} className="text-slate-400" />
                 <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
-                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
-                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  className="bg-transparent text-sm text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
+                  <option value="ALL">Toutes les unités</option>
                   {unites.map(u => (
                     <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
                   ))}
@@ -185,14 +164,9 @@ const MagasinsPage = ({ userRole }) => {
               field: 'nom',
               headerName: 'Magasin',
               renderCell: ({ row }) => (
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-slate-400 group-hover:text-fleet transition-colors">
-                    <WarehouseIcon size={20} />
-                  </div>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    {row.nom}
-                  </span>
-                </div>
+                <span className="font-bold text-slate-900 dark:text-white">
+                  {row.nom}
+                </span>
               )
             },
             {
@@ -208,7 +182,7 @@ const MagasinsPage = ({ userRole }) => {
               field: 'ville',
               headerName: 'Ville',
               renderCell: ({ row }) => (
-                <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">
+                <span className="text-sm text-slate-600">
                   {row.ville || '—'}
                 </span>
               )
@@ -266,7 +240,7 @@ const MagasinsPage = ({ userRole }) => {
           onPageChange={setPage}
           onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
         />
-      </Box>
+      </div>
 
       <MagasinModal
         open={modalOpen}
@@ -297,20 +271,7 @@ const MagasinsPage = ({ userRole }) => {
         onCancel={() => setConfirmDelete({ open: false, id: null })}
       />
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      <Toast snackbar={snackbar} onClose={() => setSnackbar({ ...snackbar, open: false })} />
     </>
   );
 };

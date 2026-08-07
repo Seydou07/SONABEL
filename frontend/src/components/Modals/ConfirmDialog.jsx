@@ -14,26 +14,20 @@ const ConfirmDialog = ({
   variant = 'danger' // 'danger', 'info', 'warning'
 }) => {
   const icon = AlertTriangle;
-  
-  const statusVariant = {
-    danger: 'status_danger',
-    warning: 'status_warning',
-    info: 'status_info'
-  }[variant] || 'fleet';
 
   const actions = (
     <>
       <Button
         onClick={onCancel}
         variant="outline"
-        className="font-bold uppercase tracking-wider text-[10px] rounded-xl"
+        className="font-medium text-sm rounded-lg"
       >
         {cancelText}
       </Button>
       <Button
         onClick={onConfirm}
         variant={variant === 'danger' ? 'destructive' : 'fleet'}
-        className="font-bold uppercase tracking-wider text-[10px] rounded-xl"
+        className="font-medium text-sm rounded-lg"
       >
         {confirmText}
       </Button>
@@ -46,8 +40,7 @@ const ConfirmDialog = ({
       onClose={onCancel}
       title={title}
       icon={icon}
-      status={variant.toUpperCase()}
-      statusVariant={statusVariant}
+      status={variant}
       maxWidth="md"
       actions={actions}
     >

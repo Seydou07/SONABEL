@@ -1,12 +1,6 @@
 // pages/auth/index.jsx
 import React, { useState } from 'react';
-import {
-  AccountCircle,
-  Lock as LockIcon,
-  Visibility,
-  VisibilityOff
-} from '@mui/icons-material';
-import { CircularProgress } from '@mui/material';
+import { User as UserIcon, Lock as LockIcon, Eye, EyeOff } from 'lucide-react';
 import sonabelLogo from '../../assets/sonabel.png';
 
 import api from '../../services/api';
@@ -44,11 +38,9 @@ const Auth = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md animate-in fade-in zoom-in duration-500">
-        {/* Login Card */}
-        <div className="bg-white rounded-[2rem] shadow-2xl p-8 border border-slate-100 flex flex-col items-center">
-          {/* Logo and Header */}
+    <div className="h-screen w-screen overflow-hidden bg-slate-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-md">
+        <div className="bg-white rounded-xl shadow-lg border border-slate-200 p-8 flex flex-col items-center">
           <div className="text-center mb-8 w-full">
             <div className="flex justify-center mb-6">
               <img
@@ -57,28 +49,28 @@ const Auth = ({ onLoginSuccess }) => {
                 className="h-20 w-auto object-contain"
               />
             </div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-800 uppercase">
-              Gestion <span className="text-fleet">Matériel</span>
+            <h1 className="text-lg font-semibold text-slate-900">
+              Gestion du parc matériel
             </h1>
-            <p className="text-xs font-medium text-slate-400 mt-1">
+            <p className="text-sm text-slate-500 mt-1">
               Portail d'accès
             </p>
           </div>
 
           <form onSubmit={handleLogin} className="w-full space-y-5">
             {error && (
-              <div className="p-4 bg-rose-50 border border-rose-100 rounded-[2rem] text-rose-600 text-xs font-bold animate-in slide-in-from-top-2">
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
                 {error}
               </div>
             )}
 
             <div>
-              <label className="text-sm font-semibold text-slate-900 mb-2 block">
+              <label className="text-sm font-medium text-slate-700 mb-1.5 block">
                 Utilisateur
               </label>
-              <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-300 group-focus-within:text-fleet transition-colors">
-                  <AccountCircle fontSize="small" />
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <UserIcon size={16} />
                 </div>
                 <input
                   type="text"
@@ -86,19 +78,19 @@ const Auth = ({ onLoginSuccess }) => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   disabled={loading}
-                  className="w-full pl-11 pr-4 py-3.5 bg-white border-2 border-slate-900 rounded-[2rem] text-sm font-bold placeholder:text-slate-400 focus:outline-none focus:border-fleet transition-colors"
+                  className="w-full pl-9 pr-3.5 h-11 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-fleet focus:ring-2 focus:ring-fleet/15 transition-colors"
                   placeholder="votre identifiant"
                 />
               </div>
             </div>
 
             <div>
-              <label className="text-sm font-semibold text-slate-900 mb-2 block">
+              <label className="text-sm font-medium text-slate-700 mb-1.5 block">
                 Mot de passe
               </label>
-              <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-300 group-focus-within:text-fleet transition-colors">
-                  <LockIcon fontSize="small" />
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <LockIcon size={16} />
                 </div>
                 <input
                   type={showPassword ? "text" : "password"}
@@ -106,15 +98,15 @@ const Auth = ({ onLoginSuccess }) => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={loading}
-                  className="w-full pl-11 pr-12 py-3.5 bg-white border-2 border-slate-900 rounded-[2rem] text-sm font-bold placeholder:text-slate-400 focus:outline-none focus:border-fleet transition-colors"
+                  className="w-full pl-9 pr-10 h-11 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-fleet focus:ring-2 focus:ring-fleet/15 transition-colors"
                   placeholder="••••••••"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-fleet transition-colors"
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-fleet transition-colors"
                 >
-                  {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
@@ -122,26 +114,22 @@ const Auth = ({ onLoginSuccess }) => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-fleet hover:bg-fleet-dark text-white font-bold py-3.5 rounded-[2rem] shadow-lg shadow-fleet/20 flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:hover:scale-100 uppercase tracking-wider text-xs"
+              className="w-full h-11 bg-fleet hover:bg-fleet-dark text-white text-sm font-medium rounded-lg flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
             >
               {loading ? (
-                <CircularProgress size={20} className="text-white" />
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
-                'Connexion'
+                'Se connecter'
               )}
             </button>
           </form>
 
-          <div className="mt-8 pt-6 border-t border-slate-50 text-center w-full">
-            <p className="text-sm font-medium text-slate-400 leading-relaxed">
+          <div className="mt-8 pt-5 border-t border-slate-100 text-center w-full">
+            <p className="text-sm text-slate-500 leading-relaxed">
               SONABEL &copy; 2026<br />
               Direction des Services d'Information
             </p>
           </div>
-        </div>
-
-        <div className="mt-6 text-center text-xs font-medium text-slate-400 opacity-50">
-
         </div>
       </div>
     </div>

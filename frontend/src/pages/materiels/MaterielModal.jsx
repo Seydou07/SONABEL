@@ -1,10 +1,9 @@
 // pages/materiels/MaterielModal.jsx
 import React, { useState, useEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Computer, Tag, Calendar, DollarSign } from 'lucide-react';
+import { Computer } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import ModernModal from '../../components/ModernModal';
-import { Badge } from '../../components/ui/Badge';
 import { labelClass, inputClass, Card, SectionTitle, SearchableSelect, textareaClass } from '../../components/form/FormFields';
 
 const MaterielModal = ({ open, onClose, initialData, mode, onSave, types, etats, localisations, marques, projets, unites }) => {
@@ -141,33 +140,14 @@ const MaterielModal = ({ open, onClose, initialData, mode, onSave, types, etats,
         actions={<FermerButton onClick={onClose} />}
       >
         <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 overflow-hidden">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-6 p-6">
-              <div className="w-24 h-24 rounded-2xl bg-fleet/10 border-2 border-fleet/20 flex items-center justify-center shrink-0">
-                <Computer size={36} className="text-fleet" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-2 flex items-center gap-2">
-                  <Tag size={13} /> {getTypeLabel(formData.type_id)} • SN : {formData.numero_serie}
-                </p>
-                <h3 className="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight leading-tight">
-                  {formData.libelle || 'Désignation Inconnue'}
-                </h3>
-                <div className="flex flex-wrap items-center gap-2 mt-4">
-                  <Badge className="h-8 text-xs font-bold uppercase tracking-wider bg-fleet/10 text-fleet border border-fleet/20 px-4 rounded-lg">
-                    {getEtatLabel(formData.etat_id)}
-                  </Badge>
-                  <Badge className="h-8 text-xs font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 px-4 rounded-lg">
-                    {getLocalisationLabel(formData.localisation_id)}
-                  </Badge>
-                  {getUniteLabel(formData.unite_id) && (
-                    <Badge className="h-8 text-xs font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 px-4 rounded-lg">
-                      {getUniteLabel(formData.unite_id)}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            </div>
+          <div className="pb-1">
+            <h3 className="text-xl font-semibold text-slate-900 dark:text-white leading-tight">
+              {formData.libelle || 'Désignation inconnue'}
+            </h3>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5">
+              État : {getEtatLabel(formData.etat_id)} · Localisation : {getLocalisationLabel(formData.localisation_id)}
+              {getUniteLabel(formData.unite_id) && <> · Unité : {getUniteLabel(formData.unite_id)}</>}
+            </p>
           </div>
 
           <DetailCard title="Spécificités & Description">

@@ -1,11 +1,6 @@
 // pages/pv/index.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Box,
-  Snackbar,
-  Alert
-} from '@mui/material';
-import {
   Eye as ViewIcon,
   Edit2 as EditIcon,
   Trash2 as DeleteIcon,
@@ -20,6 +15,7 @@ import {
 
 import { DataTable } from '../../components';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
+import Toast from '../../components/Toast';
 import PvModal from './PvModal';
 import PvDetailModal from './PvDetailModal';
 import pvService from '../../services/pvService';
@@ -179,7 +175,7 @@ const PvPage = ({ user }) => {
 
   return (
     <>
-      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh', width: '100%', overflow: 'auto' }}>
+      <div className="min-h-full">
         <DataTable
           containerClassName="force-scrollbar"
           searchTerm={searchTerm}
@@ -192,11 +188,11 @@ const PvPage = ({ user }) => {
           }}
           filters={user?.role === 'admin' && (
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-600 px-3 h-9">
                 <Filter size={16} className="text-slate-400" />
                 <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
-                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
-                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  className="bg-transparent text-sm text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
+                  <option value="ALL">Toutes les unités</option>
                   {unites.map(u => (
                     <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
                   ))}
@@ -215,10 +211,10 @@ const PvPage = ({ user }) => {
                     <FileIcon size={20} />
                   </div>
                   <div className="flex flex-col">
-                    <span className="font-bold text-slate-900 dark:text-white leading-tight uppercase">
+                    <span className="font-semibold text-slate-900 dark:text-white leading-tight">
                       {row.numero_marche || '—'}
                     </span>
-                    <span className="text-[10px] font-medium text-slate-400 truncate max-w-[200px]">
+                    <span className="text-xs text-slate-400 truncate max-w-[200px]">
                       {row.objet}
                     </span>
                   </div>
@@ -234,7 +230,7 @@ const PvPage = ({ user }) => {
                   <span className="text-sm font-semibold text-slate-900 dark:text-white">
                     {row.date_reception ? new Date(row.date_reception).toLocaleDateString('fr-FR') : '—'}
                   </span>
-                  <span className="text-[10px] font-medium text-slate-400 truncate max-w-[130px]">
+                  <span className="text-xs text-slate-400 truncate max-w-[130px]">
                     {row.lieu || 'Non spécifié'}
                   </span>
                 </div>
@@ -314,7 +310,7 @@ const PvPage = ({ user }) => {
           onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
           minWidth="1080px"
         />
-      </Box>
+      </div>
 
       {modalMode === 'view' ? (
         <PvDetailModal
@@ -347,20 +343,7 @@ const PvPage = ({ user }) => {
         onCancel={() => setConfirmDelete({ open: false, id: null })}
       />
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      <Toast snackbar={snackbar} onClose={() => setSnackbar({ ...snackbar, open: false })} />
     </>
   );
 };

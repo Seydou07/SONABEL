@@ -1,21 +1,6 @@
 // pages/materiels/index.jsx
 import React, { useState, useEffect } from 'react';
 import {
-  Box,
-  Button,
-  Paper,
-  Typography,
-  IconButton,
-  Tooltip,
-  Snackbar,
-  Alert,
-  InputAdornment,
-  TextField,
-  TablePagination,
-  Stack,
-  Chip
-} from '@mui/material';
-import {
   Plus as AddIcon,
   Edit2 as EditIcon,
   Trash2 as DeleteIcon,
@@ -30,6 +15,7 @@ import {
 
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
+import { wrapRowHeight } from '../../utils/excel';
 
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import MaterielModal from './MaterielModal';
@@ -37,6 +23,7 @@ import MaterielDetailModal from './MaterielDetailModal';
 import materielService from '../../services/materielService';
 import agentService from '../../services/agentService';
 import { DataTable } from '../../components';
+import Toast from '../../components/Toast';
 import AffectationModal from '../affectations/AffectationModal';
 import api from '../../services/api';
 
@@ -194,6 +181,7 @@ const MaterielsPage = ({ userRole }) => {
       setLoading(true);
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet('Matériels');
+      worksheet.views = [{ state: 'frozen', ySplit: 1 }];
 
       worksheet.columns = [
         { header: 'LIBELLÉ', key: 'libelle', width: 25 },
@@ -225,7 +213,7 @@ const MaterielsPage = ({ userRole }) => {
 
       filteredMateriels.forEach((m, index) => {
         const activeAff = m.Affectations && m.Affectations.length > 0 ? m.Affectations[0] : null;
-        const row = worksheet.addRow({
+        const dataRow = {
           libelle: m.libelle || '—',
           serie: m.numero_serie || '—',
           type: m.TypeMateriel?.nom || '—',
@@ -239,9 +227,13 @@ const MaterielsPage = ({ userRole }) => {
           agent_mat: activeAff?.Agent?.matricule || '—',
           projet_act: activeAff?.projet?.nom || '—',
           desc: m.description || '—'
-        });
-        row.height = 25;
-        row.alignment = { vertical: 'middle' };
+        };
+        const row = worksheet.addRow(dataRow);
+        row.height = wrapRowHeight(
+          worksheet.columns.map(c => dataRow[c.key]),
+          worksheet.columns.map(c => c.width)
+        );
+        row.alignment = { vertical: 'middle', wrapText: true };
         row.eachCell((cell) => {
           cell.border = {
             top: { style: 'thin', color: { argb: 'E2E8F0' } },
@@ -275,156 +267,10 @@ const MaterielsPage = ({ userRole }) => {
     setPage(0);
   };
 
-  const columns = [
-    {
-      field: 'libelle',
-      headerName: 'Libellé',
-      flex: 1.5,
-      minWidth: 150,
-      sortable: false,
-      disableColumnMenu: true
-    },
-    {
-      field: 'numero_serie',
-      headerName: 'N° Série',
-      flex: 1,
-      minWidth: 120,
-      sortable: false,
-      disableColumnMenu: true
-    },
-    {
-      field: 'type_id',
-      headerName: 'Type',
-      flex: 1,
-      minWidth: 120,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        // Priorité aux données incluses du backend
-        const includedType = params?.row?.TypeMateriel?.nom;
-        if (includedType) return includedType;
-        // Fallback via liste des types
-        const type = types.find(t => String(t.id) === String(params.row.type_id));
-        return type?.nom || '—';
-      }
-    },
-    {
-      field: 'etat_id',
-      headerName: 'État',
-      flex: 1,
-      minWidth: 100,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        // Priorité aux données incluses du backend
-        const includedEtat = params?.row?.EtatMateriel;
-        const etat = includedEtat || etats.find(e => String(e.id) === String(params.row.etat_id));
-        const color = etat?.couleur || '#999';
-        return (
-          <Chip
-            label={etat?.libelle || '—'}
-            size="small"
-            sx={{
-              bgcolor: `${color}20`,
-              color: color,
-              fontWeight: 500,
-              fontSize: '0.75rem',
-              height: 24
-            }}
-          />
-        );
-      }
-    },
-    {
-      field: 'localisation_id',
-      headerName: 'Localisation',
-      flex: 1,
-      minWidth: 130,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        // Priorité aux données incluses du backend
-        const includedLoc = params?.row?.Localisation?.nom;
-        if (includedLoc) return includedLoc;
-        // Fallback via liste des localisations
-        const loc = localisations.find(l => String(l.id) === String(params.row.localisation_id));
-        return loc?.nom || '—';
-      }
-    },
-    {
-      field: 'marque_id',
-      headerName: 'Marque',
-      flex: 1,
-      minWidth: 120,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        // Priorité aux données incluses du backend
-        const includedMarque = params?.row?.Marque?.nom;
-        if (includedMarque) return includedMarque;
-        // Fallback via liste des marques
-        const marque = marques.find(m => String(m.id) === String(params.row.marque_id));
-        return marque?.nom || '—';
-      }
-    },
-    {
-      field: 'statut_affectation',
-      headerName: 'Statut',
-      width: 100,
-      renderCell: (params) => {
-        const isAffecte = params.row.Affectations?.length > 0 || params.row.affectations?.length > 0;
-        const color = isAffecte ? '#ef4444' : '#10b981';
-        return (
-          <Chip
-            label={isAffecte ? 'Affecté' : 'Disponible'}
-            size="small"
-            sx={{
-              bgcolor: `${color}20`,
-              color: color,
-              fontWeight: 600,
-              fontSize: '0.7rem',
-              height: 22
-            }}
-          />
-        );
-      }
-    },
-    {
-      field: 'actions',
-      headerName: 'Actions',
-      flex: 0.8,
-      minWidth: 130,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => (
-        <Stack direction="row" spacing={0.5}>
-          <Tooltip title="Voir détails">
-            <IconButton color="info" size="small" onClick={() => handleOpenModal('view', params.row)}>
-              <ViewIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          {userRole !== 'user' && (
-            <Tooltip title="Modifier">
-              <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-          {userRole !== 'user' && (
-            <Tooltip title="Supprimer">
-              <IconButton color="error" size="small" onClick={() => handleDelete(params.row)}>
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-        </Stack>
-      )
-    }
-  ];
 
   return (
     <>
-      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh', width: '100%', overflow: 'auto' }}>
+      <div className="min-h-full">
         <DataTable
           containerClassName="force-scrollbar"
           minWidth="800px"
@@ -441,11 +287,11 @@ const MaterielsPage = ({ userRole }) => {
           }}
           filters={userRole === 'admin' && (
             <>
-              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-600 px-3 h-9">
                 <Filter size={16} className="text-slate-400" />
                 <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
-                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
-                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  className="bg-transparent text-sm text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
+                  <option value="ALL">Toutes les unités</option>
                   {unites.map(u => (
                     <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
                   ))}
@@ -469,7 +315,7 @@ const MaterielsPage = ({ userRole }) => {
               headerName: 'N° Série',
               width: '100px',
               renderCell: ({ row }) => (
-                <span className="text-[11px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-800/50 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                <span className="text-xs font-semibold text-slate-500">
                   {row.numero_serie || '—'}
                 </span>
               )
@@ -480,9 +326,9 @@ const MaterielsPage = ({ userRole }) => {
               width: '80px',
               renderCell: ({ row }) => {
                 const includedType = row?.TypeMateriel?.nom;
-                if (includedType) return <span className="text-slate-600 dark:text-slate-300 font-bold uppercase text-[10px] tracking-widest">{includedType}</span>;
+                if (includedType) return <span className="text-slate-600 dark:text-slate-300 text-sm">{includedType}</span>;
                 const type = types?.find(t => String(t.id) === String(row.type_id));
-                return <span className="text-slate-600 dark:text-slate-300 font-bold uppercase text-[10px] tracking-widest">{type?.nom || '—'}</span>;
+                return <span className="text-slate-600 dark:text-slate-300 text-sm">{type?.nom || '—'}</span>;
               }
             },
             {
@@ -509,7 +355,7 @@ const MaterielsPage = ({ userRole }) => {
                     <span className="text-slate-900 dark:text-white font-bold">
                       {activeAff.Agent.nom} {activeAff.Agent.prenom}
                     </span>
-                    <span className="text-[10px] text-fleet font-bold uppercase tracking-wider">
+                    <span className="text-xs font-semibold text-fleet">
                       {activeAff.Agent.matricule}
                     </span>
                   </div>
@@ -527,7 +373,7 @@ const MaterielsPage = ({ userRole }) => {
                   return <span className="text-slate-400 italic text-xs">Non affecté</span>;
                 }
                 return (
-                  <span className="text-slate-900 dark:text-white font-bold uppercase italic">
+                  <span className="text-slate-900 dark:text-white font-semibold italic">
                     {projet.nom}
                   </span>
                 );
@@ -540,11 +386,11 @@ const MaterielsPage = ({ userRole }) => {
               renderCell: ({ row }) => {
                 const isAffecte = row.Affectations?.length > 0 || row.affectations?.length > 0;
                 return isAffecte ? (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-tighter bg-rose-50 text-rose-600 border border-rose-100">
+                  <span className="text-sm text-rose-600">
                     Affecté
                   </span>
                 ) : (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-tighter bg-emerald-50 text-emerald-600 border border-emerald-100">
+                  <span className="text-sm text-emerald-600">
                     Disponible
                   </span>
                 );
@@ -596,7 +442,7 @@ const MaterielsPage = ({ userRole }) => {
           onPageChange={setPage}
           onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
         />
-      </Box>
+      </div>
 
       {modalMode === 'view' ? (
         <MaterielDetailModal
@@ -640,20 +486,7 @@ const MaterielsPage = ({ userRole }) => {
         onCancel={() => setConfirmDelete({ open: false, id: null, message: '' })}
       />
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      <Toast snackbar={snackbar} onClose={() => setSnackbar({ ...snackbar, open: false })} />
     </>
   );
 };

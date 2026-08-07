@@ -1,16 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Box, Snackbar, Alert } from '@mui/material';
 import {
-  Trash2 as DeleteIcon, Monitor as ComputerIcon, ArrowDownLeft as CheckinIcon,
-  Clock, Filter, Eye as ViewIcon, Edit2 as EditIcon, Warehouse as WarehouseIcon
+  Trash2 as DeleteIcon, ArrowDownLeft as CheckinIcon,
+  Clock, Filter, Eye as ViewIcon, Edit2 as EditIcon
 } from 'lucide-react';
 import { DataTable } from '../../components';
 import affectationService from '../../services/affectationService';
 import materielService from '../../services/materielService';
 import AffectationModal from './AffectationModal';
+import Toast from '../../components/Toast';
 import AffectationDetailModal from './AffectationDetailModal';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
+import { wrapRowHeight } from '../../utils/excel';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import api from '../../services/api';
 
@@ -143,6 +144,7 @@ const AffectationsPage = ({ userRole }) => {
       setLoading(true);
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet('Affectations');
+      ws.views = [{ state: 'frozen', ySplit: 1 }];
       ws.columns = [
         { header: 'MATÉRIEL', key: 'materiel', width: 25 },
         { header: 'N° SÉRIE', key: 'serie', width: 20 },
@@ -174,7 +176,7 @@ const AffectationsPage = ({ userRole }) => {
         };
       });
       filteredAffectations.forEach((aff, i) => {
-        const row = ws.addRow({
+        const dataRow = {
           materiel: aff.Materiel?.libelle || 'Non affecté',
           serie: aff.Materiel?.numero_serie || '—',
           type: aff.Materiel?.TypeMateriel?.nom || '—',
@@ -192,9 +194,13 @@ const AffectationsPage = ({ userRole }) => {
           comm_ret: aff.commentaire_retour || '—',
           comm: aff.commentaire || '—',
           pv: aff.pv_reception || '—'
-        });
-        row.height = 25;
-        row.alignment = { vertical: 'middle' };
+        };
+        const row = ws.addRow(dataRow);
+        row.height = wrapRowHeight(
+          ws.columns.map(c => dataRow[c.key]),
+          ws.columns.map(c => c.width)
+        );
+        row.alignment = { vertical: 'middle', wrapText: true };
         row.eachCell(c => {
           c.border = {
             top: { style: 'thin', color: { argb: 'E2E8F0' } },
@@ -217,7 +223,7 @@ const AffectationsPage = ({ userRole }) => {
 
   return (
     <>
-      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh', width: '100%', overflow: 'auto' }}>
+      <div className="min-h-full">
         <DataTable
           containerClassName="force-scrollbar"
           minWidth="880px"
@@ -228,11 +234,11 @@ const AffectationsPage = ({ userRole }) => {
           secondaryAction={{ label: "Export Excel", onClick: handleExport }}
           filters={userRole === 'admin' && (
             <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-600 px-3 h-9">
                 <Filter size={16} className="text-slate-400" />
                 <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
-                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
-                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  className="bg-transparent text-sm text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
+                  <option value="ALL">Toutes les unités</option>
                   {unites.map(u => (
                     <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
                   ))}
@@ -245,20 +251,15 @@ const AffectationsPage = ({ userRole }) => {
               field: 'materiel', headerName: 'Équipement',
               width: '140px',
               renderCell: ({ row }) => (
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400">
-                    <ComputerIcon size={20} />
-                  </div>
-                  <div className="flex flex-col">
-                    <span className={row.Materiel ? "font-bold text-slate-900 leading-tight" : "text-slate-300 italic text-sm"}>
-                      {row.Materiel?.libelle || 'Non affecté'}
+                <div className="flex flex-col">
+                  <span className={row.Materiel ? "font-bold text-slate-900 leading-tight" : "text-slate-300 italic text-sm"}>
+                    {row.Materiel?.libelle || 'Non affecté'}
+                  </span>
+                  {row.Materiel && (
+                    <span className="text-xs text-slate-500 mt-0.5">
+                      {row.Materiel.numero_serie}
                     </span>
-                    {row.Materiel && (
-                      <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">
-                        {row.Materiel.numero_serie}
-                      </span>
-                    )}
-                  </div>
+                  )}
                 </div>
               )
             },
@@ -268,7 +269,7 @@ const AffectationsPage = ({ userRole }) => {
               renderCell: ({ row }) => (
                 <div className="flex flex-col">
                   <span className="font-bold text-slate-800 leading-tight">{row.Agent ? `${row.Agent.nom} ${row.Agent.prenom}` : '—'}</span>
-                  <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">{row.Agent?.matricule || '—'}</span>
+                  <span className="text-xs text-slate-500 mt-0.5">{row.Agent?.matricule || '—'}</span>
                 </div>
               )
             },
@@ -276,7 +277,7 @@ const AffectationsPage = ({ userRole }) => {
               field: 'projet', headerName: 'Projet',
               width: '120px',
               renderCell: ({ row }) => (
-                <span className="text-[13px] font-bold text-slate-900 uppercase tracking-widest leading-none">
+                <span className="text-sm font-semibold text-slate-900 leading-none">
                   {row.projet?.nom || '—'}
                 </span>
               )
@@ -287,8 +288,7 @@ const AffectationsPage = ({ userRole }) => {
               renderCell: ({ row }) => {
                 const es = row.etatSortie;
                 return es ? (
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase"
-                    style={{ backgroundColor: `${es.couleur || '#999'}20`, color: es.couleur || '#999' }}>
+                  <span className="text-sm font-semibold" style={{ color: es.couleur || '#475569' }}>
                     {es.libelle}
                   </span>
                 ) : <span className="text-slate-400 text-xs">—</span>;
@@ -310,8 +310,7 @@ const AffectationsPage = ({ userRole }) => {
                 const isOverdue = row.statut === 'en_cours' && row.date_retour && new Date(row.date_retour) < new Date();
                 return (
                   <div className="flex items-center gap-1">
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider leading-none"
-                      style={{ backgroundColor: `${c}15`, color: c }}>
+                    <span className="text-sm font-semibold" style={{ color: c }}>
                       {getStatutLabel(row.statut)}
                     </span>
                     {isOverdue && <Clock size={14} className="text-red-500" title="Retour en retard" />}
@@ -350,7 +349,7 @@ const AffectationsPage = ({ userRole }) => {
           onPageChange={setPage}
           onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
         />
-      </Box>
+      </div>
 
       {modalMode === 'view' ? (
         <AffectationDetailModal
@@ -391,13 +390,7 @@ const AffectationsPage = ({ userRole }) => {
         onCancel={() => setConfirmDelete({ open: false, id: null })}
       />
 
-      <Snackbar open={snackbar.open} autoHideDuration={3000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
-        <Alert onClose={() => setSnackbar({ ...snackbar, open: false })} severity={snackbar.severity} sx={{ width: '100%' }}>
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      <Toast snackbar={snackbar} onClose={() => setSnackbar({ ...snackbar, open: false })} />
     </>
   );
 };

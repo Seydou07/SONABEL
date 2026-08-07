@@ -1,20 +1,5 @@
 // pages/projets/index.jsx
 import React, { useState, useEffect } from 'react';
-import {
-  Box,
-  Button,
-  Paper,
-  Typography,
-  IconButton,
-  Tooltip,
-  Snackbar,
-  Alert,
-  InputAdornment,
-  TextField,
-  TablePagination,
-  Stack,
-  Chip
-} from '@mui/material';
 import { 
   Eye as ViewIcon, 
   Edit2 as EditIcon, 
@@ -27,11 +12,13 @@ import {
 } from 'lucide-react';
 import { Plus as AddIcon } from 'lucide-react';
 import { DataTable } from '../../components';
+import Toast from '../../components/Toast';
 import projetService from '../../services/projetService';
 import agentService from '../../services/agentService';
 import materielService from '../../services/materielService';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
+import { wrapRowHeight } from '../../utils/excel';
 import ProjetModal from './ProjetModal';
 import ProjetDetailModal from './ProjetDetailModal';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
@@ -235,6 +222,7 @@ const ProjetsPage = ({ userRole }) => {
       setLoading(true);
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet('Projets');
+      worksheet.views = [{ state: 'frozen', ySplit: 1 }];
 
       worksheet.columns = [
         { header: 'NOM DU PROJET', key: 'nom', width: 30 },
@@ -260,9 +248,9 @@ const ProjetsPage = ({ userRole }) => {
 
       filteredProjets.forEach((projet, index) => {
         const agents = projet.agents || projet.Agents || [];
-        const agentList = agents.map(a => `${a.nom} ${a.prenom} (${a.matricule || '—'})`).join(', ');
+        const agentList = agents.map(a => `${a.nom} ${a.prenom} (${a.matricule || '—'})`).join('\n');
 
-        const row = worksheet.addRow({
+        const dataRow = {
           nom: projet.nom || '—',
           statut: getStatutLabel(projet.statut),
           debut: projet.date_debut ? new Date(projet.date_debut).toLocaleDateString('fr-FR') : '—',
@@ -270,9 +258,14 @@ const ProjetsPage = ({ userRole }) => {
           budget: projet.budget ? `${parseFloat(projet.budget).toLocaleString('fr-FR')} FCFA` : '—',
           agents: agentList || 'Aucun agent',
           description: projet.description || '—'
-        });
-        row.height = 25;
-        row.alignment = { vertical: 'middle' };
+        };
+
+        const row = worksheet.addRow(dataRow);
+        row.height = wrapRowHeight(
+          worksheet.columns.map(c => dataRow[c.key]),
+          worksheet.columns.map(c => c.width)
+        );
+        row.alignment = { vertical: 'middle', wrapText: true };
         row.eachCell((cell) => {
           cell.border = {
             top: { style: 'thin', color: { argb: 'E2E8F0' } },
@@ -326,116 +319,10 @@ const ProjetsPage = ({ userRole }) => {
     }
   };
 
-  const columns = [
-    {
-      field: 'nom',
-      headerName: 'Nom du projet',
-      flex: 1.5,
-      minWidth: 150,
-      sortable: false,
-      disableColumnMenu: true
-    },
-    {
-      field: 'statut',
-      headerName: 'Statut',
-      flex: 1,
-      minWidth: 100,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        const color = getStatutColor(params.row.statut);
-        return (
-          <Chip
-            label={getStatutLabel(params.row.statut)}
-            size="small"
-            sx={{
-              bgcolor: `${color}20`,
-              color: color,
-              fontWeight: 500,
-              fontSize: '0.75rem',
-              height: 24
-            }}
-          />
-        );
-      }
-    },
-    {
-      field: 'date_debut',
-      headerName: 'Date début',
-      flex: 1,
-      minWidth: 100,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        const dateVal = params.row.date_debut || params.row.DateDebut;
-        if (!dateVal) return '—';
-        return new Date(dateVal).toLocaleDateString('fr-FR');
-      }
-    },
-    {
-      field: 'date_fin',
-      headerName: 'Date fin',
-      flex: 1,
-      minWidth: 100,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        const dateVal = params.row.date_fin || params.row.DateFin;
-        if (!dateVal) return '—';
-        return new Date(dateVal).toLocaleDateString('fr-FR');
-      }
-    },
-    {
-      field: 'budget',
-      headerName: 'Budget (FCFA)',
-      flex: 1.2,
-      minWidth: 130,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        const budgetValue = params.row?.budget ?? params.row?.Budget;
-        if (budgetValue === null || budgetValue === undefined || budgetValue === '') return '—';
-        const budget = parseFloat(budgetValue);
-        if (isNaN(budget)) return '—';
-        return `${budget.toLocaleString('fr-FR')} FCFA`;
-      }
-    },
-    {
-      field: 'actions',
-      headerName: 'Actions',
-      flex: 0.8,
-      minWidth: 130,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => (
-        <Stack direction="row" spacing={0.5}>
-          <Tooltip title="Voir détails">
-            <IconButton color="info" size="small" onClick={() => handleOpenModal('view', params.row)}>
-              <ViewIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          {userRole !== 'user' && (
-            <Tooltip title="Modifier">
-              <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-          {userRole !== 'user' && (
-            <Tooltip title="Supprimer">
-              <IconButton color="error" size="small" onClick={() => handleDelete(params.row)}>
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-        </Stack>
-      )
-    }
-  ];
 
   return (
     <>
-      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh', width: '100%', overflow: 'auto' }}>
+      <div className="min-h-full">
         <DataTable
           containerClassName="force-scrollbar"
           minWidth="1000px"
@@ -452,11 +339,11 @@ const ProjetsPage = ({ userRole }) => {
           }}
           filters={
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-600 px-3 h-9">
                 <Filter size={16} className="text-slate-400" />
                 <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
-                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
-                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  className="bg-transparent text-sm text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
+                  <option value="ALL">Toutes les unités</option>
                   {unites.map(u => (
                     <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
                   ))}
@@ -481,15 +368,15 @@ const ProjetsPage = ({ userRole }) => {
               width: '160px',
               renderCell: ({ row }) => {
                 const agents = row.agents || row.Agents || [];
-                if (agents.length === 0) return <span className="text-slate-300 italic text-[11px]">Aucun agent</span>;
+                if (agents.length === 0) return <span className="text-slate-300 italic text-xs">Aucun agent</span>;
                 return (
                   <div className="flex flex-col gap-1.5">
                     {agents.map(a => (
                       <div key={a.id} className="flex flex-col leading-tight">
-                        <span className="font-bold text-slate-900 dark:text-white uppercase text-[11px]">
+                        <span className="font-semibold text-slate-900 dark:text-white text-xs">
                           {a.nom} {a.prenom}
                         </span>
-                        <span className="text-[9px] text-fleet font-bold uppercase tracking-wider">
+                        <span className="text-xs font-semibold text-fleet">
                           {a.matricule || '—'}
                         </span>
                       </div>
@@ -506,7 +393,7 @@ const ProjetsPage = ({ userRole }) => {
                 const start = row.date_debut || row.DateDebut;
                 const end = row.date_fin || row.DateFin;
                 return (
-                  <div className="flex items-center gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-300">
+                  <div className="flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300">
                     <CalendarIcon size={14} className="text-slate-400" />
                     <span>{start ? new Date(start).toLocaleDateString('fr-FR') : '—'}</span>
                     <span className="text-slate-300">→</span>
@@ -523,7 +410,7 @@ const ProjetsPage = ({ userRole }) => {
                 const color = getStatutColor(row.statut);
                 return (
                   <span 
-                    className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider leading-none"
+                    className="inline-flex items-center px-2.5 py-1 rounded-lg text-sm font-medium leading-none"
                     style={{ backgroundColor: `${color}15`, color: color }}
                   >
                     {getStatutLabel(row.statut)}
@@ -542,7 +429,7 @@ const ProjetsPage = ({ userRole }) => {
                   <div className="flex flex-col">
                     <span className="font-bold text-slate-900 dark:text-white">
                       {parseFloat(budgetValue).toLocaleString('fr-FR')} 
-                      <span className="text-[10px] text-slate-400 font-bold ml-1">FCFA</span>
+                      <span className="text-xs text-slate-400 font-bold ml-1">FCFA</span>
                     </span>
                   </div>
                 );
@@ -594,7 +481,7 @@ const ProjetsPage = ({ userRole }) => {
           onPageChange={setPage}
           onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
         />
-      </Box>
+      </div>
 
       {modalMode === 'view' ? (
         <ProjetDetailModal
@@ -635,20 +522,7 @@ const ProjetsPage = ({ userRole }) => {
         onCancel={() => setConfirmDelete({ open: false, id: null, message: '' })}
       />
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      <Toast snackbar={snackbar} onClose={() => setSnackbar({ ...snackbar, open: false })} />
     </>
   );
 };

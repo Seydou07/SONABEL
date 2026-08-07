@@ -24,7 +24,7 @@ const AppLayout = ({ isAuthenticated, onLogout }) => {
   // Propager la largeur du sidebar au root pour que les portails (modals) y aient accès
   React.useEffect(() => {
     const updateSidebarWidth = () => {
-      const width = window.innerWidth < 1024 ? '0px' : (collapsed ? '80px' : '288px');
+      const width = window.innerWidth < 1024 ? '0px' : (collapsed ? '68px' : '256px');
       document.documentElement.style.setProperty('--sidebar-width', width);
     };
     
@@ -56,7 +56,7 @@ const AppLayout = ({ isAuthenticated, onLogout }) => {
   return (
     <div 
       className="flex h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300 overflow-hidden"
-      style={{ '--sidebar-width': collapsed ? '80px' : '288px' }}
+      style={{ '--sidebar-width': collapsed ? '68px' : '256px' }}
     >
       <Sidebar 
         collapsed={collapsed} 
@@ -66,7 +66,7 @@ const AppLayout = ({ isAuthenticated, onLogout }) => {
         userRole={user.role}
       />
 
-      <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-all duration-300 ${collapsed ? 'lg:ml-20' : 'lg:ml-72'}`}>
+      <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-all duration-300 ${collapsed ? 'lg:ml-[68px]' : 'lg:ml-64'}`}>
         <Header 
           pageTitle={getPageTitle(location.pathname)}
           onSidebarToggle={() => {
@@ -80,7 +80,7 @@ const AppLayout = ({ isAuthenticated, onLogout }) => {
           collapsed={collapsed}
         />
 
-        <main className="flex-1 p-1 md:p-2 overflow-y-auto overflow-x-hidden no-scrollbar">
+        <main className="flex-1 p-3 md:p-4 overflow-y-auto overflow-x-hidden no-scrollbar">
           <div className="h-full w-full">
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -95,7 +95,7 @@ const AppLayout = ({ isAuthenticated, onLogout }) => {
               <Route path="/pv" element={<PVPage user={user} />} />
               <Route path="/historique" element={<HistoriquePage />} />
               <Route path="/utilisateurs" element={<UtilisateursPage />} />
-              <Route path="*" element={<div className="flex items-center justify-center h-full text-slate-400 font-bold uppercase tracking-widest">Page en cours de développement</div>} />
+              <Route path="*" element={<div className="flex items-center justify-center h-full text-slate-400 font-medium">Page en cours de développement</div>} />
             </Routes>
           </div>
         </main>

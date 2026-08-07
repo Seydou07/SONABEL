@@ -4,24 +4,17 @@ import { createTheme } from "@mui/material/styles";
 const theme = createTheme({
   palette: {
     primary: {
-      main: "#006400", // Vert SONABEL
+      main: "#0B7A43",
     },
     secondary: {
-      main: "#FFD700", // Jaune doré
+      main: "#1E9A5F",
     },
     background: {
-      default: "#f5f5f5",
+      default: "#F8FAFC",
     },
   },
   typography: {
-    fontFamily: "Roboto, Arial, sans-serif",
-    h4: {
-      fontWeight: 700,
-      color: "#006400",
-    },
-    h5: {
-      fontWeight: 600,
-    },
+    fontFamily: "Inter, Roboto, Arial, sans-serif",
   },
   components: {
     MuiButton: {
@@ -29,13 +22,6 @@ const theme = createTheme({
         root: {
           borderRadius: 8,
           textTransform: "none",
-        },
-      },
-    },
-    MuiAppBar: {
-      styleOverrides: {
-        root: {
-          backgroundColor: "#006400",
         },
       },
     },

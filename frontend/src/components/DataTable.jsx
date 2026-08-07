@@ -1,22 +1,22 @@
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  ChevronsLeft, 
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
   ChevronsRight,
   Inbox,
   Search,
   Plus,
   Download
 } from 'lucide-react';
+import { cn } from '../utils/cn';
 
 /**
- * Custom modern DataTable following the application design guide.
- * Refined for compactness and integrated actions.
+ * DataTable — table dense, look métier.
  */
-export const DataTable = ({ 
-  columns, 
-  data, 
-  loading, 
+export const DataTable = ({
+  columns,
+  data,
+  loading,
   onRowClick,
   pagination = true,
   currentPage = 0,
@@ -27,14 +27,12 @@ export const DataTable = ({
   onRowsPerPageChange,
   rowsPerPageOptions = [5, 10, 25, 50],
   emptyMessage = "Aucune donnée trouvée",
-  // Integrated Action Props
   searchTerm,
   onSearchChange,
   searchPlaceholder = "Rechercher...",
   primaryAction,
   secondaryAction,
   filters,
-  // Admin Service Filter Props
   serviceFilter,
   onServiceFilterChange,
   containerClassName,
@@ -43,19 +41,19 @@ export const DataTable = ({
 
   if (loading) {
     return (
-      <div className="w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xl overflow-hidden">
+      <div className="w-full bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         <div className="animate-pulse">
-          <div className="h-16 bg-slate-50/50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 flex items-center px-6 gap-4">
-            <div className="h-8 bg-slate-100 dark:bg-slate-800 rounded-xl w-64" />
-            <div className="ml-auto h-8 bg-slate-100 dark:bg-slate-800 rounded-xl w-32" />
+          <div className="h-14 bg-slate-50 border-b border-slate-100 flex items-center px-5 gap-4">
+            <div className="h-7 bg-slate-100 rounded-lg w-64" />
+            <div className="ml-auto h-7 bg-slate-100 rounded-lg w-32" />
           </div>
-          <div className="h-12 bg-slate-50/30 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800" />
+          <div className="h-10 bg-slate-50/50 border-b border-slate-100" />
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-14 border-b border-slate-50 dark:border-slate-800/30 flex items-center px-6 gap-4">
-              <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded w-1/4" />
-              <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded w-1/4" />
-              <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded w-1/4" />
-              <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded w-1/4" />
+            <div key={i} className="h-11 border-b border-slate-50 flex items-center px-5 gap-4">
+              <div className="h-3.5 bg-slate-100 rounded w-1/4" />
+              <div className="h-3.5 bg-slate-100 rounded w-1/4" />
+              <div className="h-3.5 bg-slate-100 rounded w-1/4" />
+              <div className="h-3.5 bg-slate-100 rounded w-1/4" />
             </div>
           ))}
         </div>
@@ -66,35 +64,33 @@ export const DataTable = ({
   const hasActions = onSearchChange || primaryAction || secondaryAction || filters;
 
   return (
-    <div className="w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden transition-all duration-300">
-      {/* Integrated Header Actions */}
+    <div className="w-full bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+      {/* Barre d'actions */}
       {hasActions && (
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row items-center gap-4 bg-slate-50/30 dark:bg-slate-800/20">
-          {/* Barre de recherche à gauche */}
-          <div className="relative flex-1 w-full max-w-md group">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-fleet transition-colors" size={18} />
+        <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center gap-3">
+          <div className="relative flex-1 w-full max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input
               type="text"
               placeholder={searchPlaceholder}
               value={searchTerm}
               onChange={(e) => onSearchChange && onSearchChange(e.target.value)}
-              className="w-full h-11 pl-12 pr-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:border-fleet/50 outline-none transition-all shadow-sm"
+              className="w-full h-9 pl-9 pr-3 rounded-lg bg-slate-50 dark:bg-slate-800 border border-transparent focus:border-fleet focus:bg-white dark:focus:bg-slate-900 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none transition-colors"
             />
           </div>
 
-          {/* Filtres et Actions à droite */}
           <div className="flex flex-wrap items-center justify-end gap-2 w-full md:w-auto ml-auto">
             {onServiceFilterChange && (
-              <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl mr-2">
+              <div className="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg mr-2">
                 {['ALL', 'SONABEL', 'PEDCEL'].map((s) => (
                   <button
                     key={s}
                     onClick={() => onServiceFilterChange(s)}
                     className={cn(
-                      "px-3 py-1.5 rounded-lg text-[10px] font-bold tracking-wider uppercase transition-all",
-                      serviceFilter === s 
-                        ? "bg-white dark:bg-slate-700 text-fleet shadow-sm" 
-                        : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                      "px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+                      serviceFilter === s
+                        ? "bg-white dark:bg-slate-700 text-fleet shadow-sm"
+                        : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
                     )}
                   >
                     {s === 'ALL' ? 'Tous' : s}
@@ -104,13 +100,13 @@ export const DataTable = ({
             )}
 
             {filters && <div className="flex items-center gap-2">{filters}</div>}
-            
+
             {secondaryAction && (
               <button
                 onClick={secondaryAction.onClick}
-                className="h-11 px-5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-all shadow-sm active:scale-95 flex items-center gap-2"
+                className="h-9 px-4 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors flex items-center gap-2"
               >
-                {secondaryAction.icon || <Download size={16} />}
+                {secondaryAction.icon || <Download size={15} />}
                 {secondaryAction.label}
               </button>
             )}
@@ -118,9 +114,9 @@ export const DataTable = ({
             {primaryAction && (
               <button
                 onClick={primaryAction.onClick}
-                className="h-11 px-6 rounded-xl bg-fleet text-white text-xs font-bold uppercase tracking-wider hover:bg-fleet-dark hover:shadow-lg hover:shadow-fleet/20 transition-all active:scale-95 flex items-center gap-2 group"
+                className="h-9 px-4 rounded-lg bg-fleet text-white text-sm font-medium hover:bg-fleet-dark transition-colors flex items-center gap-2"
               >
-                {primaryAction.icon || <Plus size={16} className="group-hover:rotate-90 transition-transform duration-300" />}
+                {primaryAction.icon || <Plus size={15} />}
                 {primaryAction.label}
               </button>
             )}
@@ -128,15 +124,15 @@ export const DataTable = ({
         </div>
       )}
 
-      <div className={cn("overflow-x-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent", containerClassName)}>
-        <table className={cn("border-collapse text-left w-full")} style={{ minWidth: minWidth || 'auto' }}>
+      <div className={cn("overflow-x-auto", containerClassName)}>
+        <table className="border-collapse text-left w-full" style={{ minWidth: minWidth || 'auto' }}>
           <thead>
-            <tr className="border-b border-slate-100 dark:border-slate-800/50 bg-slate-50/10">
+            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
               {columns.map((col, idx) => (
-                <th 
+                <th
                   key={idx}
                   className={cn(
-                    "px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500/80 select-none",
+                    "px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 select-none whitespace-nowrap",
                     col.headerClassName
                   )}
                   style={{ width: col.width }}
@@ -146,21 +142,21 @@ export const DataTable = ({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-50 dark:divide-slate-800/20">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
             {data.length > 0 ? data.map((row, rowIdx) => (
-              <tr 
-                key={rowIdx} 
+              <tr
+                key={rowIdx}
                 onClick={() => onRowClick && onRowClick(row)}
                 className={cn(
-                  "group transition-all duration-150 hover:bg-slate-50/50 dark:hover:bg-slate-800/30",
-                  onRowClick && "cursor-pointer active:scale-[0.995]"
+                  "transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/30",
+                  onRowClick && "cursor-pointer"
                 )}
               >
                 {columns.map((col, colIdx) => (
-                  <td 
-                    key={colIdx} 
+                  <td
+                    key={colIdx}
                     className={cn(
-                      "px-6 py-3.5 text-sm text-slate-700 dark:text-slate-300 font-semibold",
+                      "px-5 py-3 text-sm text-slate-700 dark:text-slate-300",
                       col.cellClassName
                     )}
                   >
@@ -170,10 +166,10 @@ export const DataTable = ({
               </tr>
             )) : (
               <tr>
-                <td colSpan={columns.length} className="py-20 text-center">
-                  <div className="flex flex-col items-center justify-center opacity-40">
-                    <Inbox className="w-12 h-12 mb-3 text-slate-300" />
-                    <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">{emptyMessage}</p>
+                <td colSpan={columns.length} className="py-16 text-center">
+                  <div className="flex flex-col items-center justify-center text-slate-300">
+                    <Inbox className="w-10 h-10 mb-3" />
+                    <p className="text-sm text-slate-400">{emptyMessage}</p>
                   </div>
                 </td>
               </tr>
@@ -183,45 +179,46 @@ export const DataTable = ({
       </div>
 
       {pagination && data.length > 0 && (
-        <div className="flex flex-col sm:flex-row justify-between items-center px-6 py-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800/80 gap-4">
+        <div className="flex flex-col sm:flex-row justify-between items-center px-5 py-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 gap-3">
           <div className="flex items-center gap-3">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Afficher :</span>
-            <select 
-              value={rowsPerPage} 
+            <span className="text-xs text-slate-500">Afficher</span>
+            <select
+              value={rowsPerPage}
               onChange={(e) => onRowsPerPageChange && onRowsPerPageChange(parseInt(e.target.value))}
-              className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-fleet/20 shadow-sm"
+              className="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-2 py-1 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-fleet/20"
             >
               {rowsPerPageOptions.map(opt => (
                 <option key={opt} value={opt}>{opt}</option>
               ))}
             </select>
+            <span className="text-xs text-slate-500">par page</span>
           </div>
 
-          <div className="flex items-center gap-5">
-            <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-              Page <span className="text-slate-900 dark:text-white font-bold">{currentPage + 1}</span> sur <span className="text-slate-900 dark:text-white font-bold">{totalPages || 1}</span>
+          <div className="flex items-center gap-4">
+            <span className="text-xs text-slate-500">
+              Page <span className="text-slate-800 dark:text-white font-semibold">{currentPage + 1}</span> sur <span className="text-slate-800 dark:text-white font-semibold">{totalPages || 1}</span>
             </span>
-            
-            <div className="flex items-center gap-1">
-              <PaginationButton 
-                onClick={() => onPageChange(0)} 
+
+            <div className="flex items-center gap-0.5">
+              <PaginationButton
+                onClick={() => onPageChange(0)}
                 disabled={currentPage === 0}
-                icon={ChevronsLeft} 
+                icon={ChevronsLeft}
               />
-              <PaginationButton 
-                onClick={() => onPageChange(currentPage - 1)} 
+              <PaginationButton
+                onClick={() => onPageChange(currentPage - 1)}
                 disabled={currentPage === 0}
-                icon={ChevronLeft} 
+                icon={ChevronLeft}
               />
-              <PaginationButton 
-                onClick={() => onPageChange(currentPage + 1)} 
+              <PaginationButton
+                onClick={() => onPageChange(currentPage + 1)}
                 disabled={currentPage >= totalPages - 1}
-                icon={ChevronRight} 
+                icon={ChevronRight}
               />
-              <PaginationButton 
-                onClick={() => onPageChange(totalPages - 1)} 
+              <PaginationButton
+                onClick={() => onPageChange(totalPages - 1)}
                 disabled={currentPage >= totalPages - 1}
-                icon={ChevronsRight} 
+                icon={ChevronsRight}
               />
             </div>
           </div>
@@ -236,20 +233,14 @@ const PaginationButton = ({ onClick, disabled, icon: Icon }) => (
     onClick={onClick}
     disabled={disabled}
     className={cn(
-      "h-9 w-9 flex items-center justify-center rounded-xl transition-all duration-200",
-      disabled 
-        ? "text-slate-200 dark:text-slate-800 cursor-not-allowed opacity-50" 
-        : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 active:scale-90"
+      "h-8 w-8 flex items-center justify-center rounded-md transition-colors",
+      disabled
+        ? "text-slate-300 dark:text-slate-700 cursor-not-allowed"
+        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
     )}
   >
-    <Icon size={16} strokeWidth={2.5} />
+    <Icon size={15} />
   </button>
 );
-
-function cn(...inputs) {
-  const { clsx } = require('clsx');
-  const { twMerge } = require('tailwind-merge');
-  return twMerge(clsx(inputs));
-}
 
 export default DataTable;

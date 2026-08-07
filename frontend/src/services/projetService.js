@@ -3,8 +3,9 @@ import api from './api';
 
 const projetService = {
   // Récupérer tous les projets
-  getAll: async (uniteId = null) => {
+  getAll: async (params = {}) => {
     let url = '/projets';
+    const uniteId = params?.unite_id;
     if (uniteId && uniteId !== 'ALL') url += `?unite_id=${uniteId}`;
     const response = await api.get(url);
     return response.data;

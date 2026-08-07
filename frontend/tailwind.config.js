@@ -7,32 +7,28 @@ module.exports = {
     extend: {
       colors: {
         'fleet': {
-          DEFAULT: '#16a34a', // green-600
-          blue: '#3b82f6',
-          green: '#16a34a',
-          dark: '#15803d', // green-700
+          DEFAULT: '#0B7A43',
+          blue: '#1E9A5F',
+          green: '#0B7A43',
+          dark: '#086136',
+          light: '#1E9A5F',
         },
-        'fleet-blue': '#3b82f6',
-        'fleet-green': '#16a34a',
+        'fleet-blue': '#1E9A5F',
+        'fleet-green': '#0B7A43',
         'sidebar': {
-          DEFAULT: '#F8FAFC',
+          DEFAULT: '#FFFFFF',
           foreground: '#1E293B',
-          active: '#E2E8F0',
+          active: '#E5F2EA',
         },
       },
       fontFamily: {
         'sans': ['Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        'premium': '0 4px 20px -2px rgba(22, 163, 74, 0.15), 0 2px 10px -2px rgba(74, 222, 128, 0.1)',
-        'premium-blue': '0 4px 20px -2px rgba(0, 119, 182, 0.15), 0 2px 10px -2px rgba(0, 180, 216, 0.1)',
+        'premium': '0 1px 3px rgba(11, 122, 67, 0.08)',
+        'premium-blue': '0 1px 3px rgba(11, 122, 67, 0.08)',
       },
-      letterSpacing: {
-        'widest': '0.2em',
-        'tight': '-0.02em',
-      }
     },
   },
   plugins: [],
 }
-

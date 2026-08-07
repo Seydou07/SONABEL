@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRightLeft, User, MessageSquare } from 'lucide-react';
+import { ArrowRightLeft } from 'lucide-react';
 import ModernModal from '../../components/ModernModal';
 import { cn } from '../../utils/cn';
 import { labelClass, inputClass, Card, SectionTitle, SearchableSelect, textareaClass } from '../../components/form/FormFields';
@@ -124,14 +124,14 @@ const AffectationModal = ({ open, onClose, mode, initialData, agents, materiels,
           <button
             onClick={onClose}
             type="button"
-            className="h-10 px-8 text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600 transition-colors"
+            className="h-10 px-8 text-sm font-medium text-slate-400 hover:text-slate-600 transition-colors"
           >
             ANNULER
           </button>
           <button
             onClick={handleSubmit}
             type="button"
-            className="h-10 px-12 bg-fleet text-white rounded-xl text-[10px] font-bold uppercase tracking-wider shadow-xl shadow-fleet/20 hover:scale-[1.02] active:scale-95 transition-all"
+            className="h-10 px-12 bg-fleet text-white rounded-xl text-sm font-medium shadow-xl shadow-fleet/20 hover:scale-[1.02] active:scale-95 transition-all"
           >
             ENREGISTRER
           </button>
@@ -139,7 +139,7 @@ const AffectationModal = ({ open, onClose, mode, initialData, agents, materiels,
       }
     >
       {errors.general && (
-        <div className="mb-4 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-500/5 border border-rose-200 dark:border-rose-500/20 text-rose-600 text-[10px] font-bold uppercase tracking-wide">
+        <div className="mb-4 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-500/5 border border-rose-200 dark:border-rose-500/20 text-rose-600 text-sm font-medium">
           {errors.general}
         </div>
       )}
@@ -182,14 +182,14 @@ const AffectationModal = ({ open, onClose, mode, initialData, agents, materiels,
               {formData.projet_id && selectedProjet && (
                 <div className="md:col-span-2 p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 flex justify-between animate-in fade-in slide-in-from-top-2">
                   <div className="text-center flex-1 border-r border-slate-200 dark:border-slate-700">
-                    <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest mb-1">DÉBUT</p>
-                    <p className="text-[10px] font-bold text-slate-900 dark:text-white uppercase">
+                    <p className="text-xs font-semibold text-slate-500 mb-1">DÉBUT</p>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white uppercase">
                       {selectedProjet.date_debut ? new Date(selectedProjet.date_debut).toLocaleDateString('fr-FR') : '—'}
                     </p>
                   </div>
                   <div className="text-center flex-1">
-                    <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest mb-1">FIN PRÉVUE</p>
-                    <p className="text-[10px] font-bold text-slate-900 dark:text-white uppercase">
+                    <p className="text-xs font-semibold text-slate-500 mb-1">FIN PRÉVUE</p>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white uppercase">
                       {selectedProjet.date_fin ? new Date(selectedProjet.date_fin).toLocaleDateString('fr-FR') : '—'}
                     </p>
                   </div>

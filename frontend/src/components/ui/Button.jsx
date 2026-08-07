@@ -3,22 +3,22 @@ import { Slot } from "@radix-ui/react-slot"
 import { cn } from "../../utils/cn"
 
 const buttonVariants = {
-  default: "bg-slate-900 text-slate-50 hover:bg-slate-900/90 dark:bg-slate-50 dark:text-slate-900 dark:hover:bg-slate-50/90",
-  destructive: "bg-rose-500 text-slate-50 hover:bg-rose-500/90 dark:bg-rose-900 dark:text-slate-50 dark:hover:bg-rose-900/90",
-  outline: "border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-  secondary: "bg-slate-100 text-slate-900 hover:bg-slate-100/80 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-800/80",
-  ghost: "hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
-  link: "text-slate-900 underline-offset-4 hover:underline dark:text-slate-50",
-  fleet: "bg-fleet text-white hover:bg-fleet/90 font-bold uppercase tracking-wider text-[10px] rounded-xl shadow-sm",
+  default: "bg-fleet text-white hover:bg-fleet-dark dark:bg-slate-50 dark:text-slate-900",
+  destructive: "bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-900 dark:text-slate-50",
+  outline: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-800 dark:hover:text-slate-50",
+  secondary: "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700",
+  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-50",
+  link: "text-fleet underline-offset-4 hover:underline",
+  fleet: "bg-fleet text-white hover:bg-fleet-dark",
 }
 
 const buttonSizes = {
-  default: "h-10 px-4 py-2",
-  sm: "h-9 rounded-md px-3",
-  lg: "h-11 rounded-md px-8",
-  icon: "h-10 w-10",
-  fleet: "h-12 px-6 py-4",
-  "fleet-sm": "h-10 px-4 py-2",
+  default: "h-9 px-4 py-2",
+  sm: "h-8 rounded-md px-3 text-xs",
+  lg: "h-10 rounded-md px-6",
+  icon: "h-9 w-9",
+  fleet: "h-10 px-5",
+  "fleet-sm": "h-9 px-4",
 }
 
 const Button = React.forwardRef(({ className, variant = "default", size = "default", asChild = false, ...props }, ref) => {
@@ -26,7 +26,7 @@ const Button = React.forwardRef(({ className, variant = "default", size = "defau
   return (
     <Comp
       className={cn(
-        "inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 dark:ring-offset-slate-950 dark:focus-visible:ring-slate-300",
+        "inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fleet focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 dark:ring-offset-slate-950 dark:focus-visible:ring-fleet",
         buttonVariants[variant],
         buttonSizes[size],
         className

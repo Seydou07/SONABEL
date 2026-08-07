@@ -1,19 +1,6 @@
 import React, { useState } from 'react';
 import ModernModal from '../../components/ModernModal';
-import {
-  User,
-  Monitor,
-  ClipboardList,
-  ArrowDownLeft,
-  ShieldCheck,
-  Briefcase,
-  Info,
-  ArrowRightLeft,
-  Fingerprint,
-  CheckCircle
-} from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
-import { cn } from '../../utils/cn';
+import { ArrowDownLeft } from 'lucide-react';
 import { DetailCard, Row, FermerButton, SearchableSelect, inputClass } from '../../components/form/FormFields';
 
 const AffectationDetailModal = ({ open, onClose, affectation, onCheckin, etats }) => {
@@ -36,11 +23,7 @@ const AffectationDetailModal = ({ open, onClose, affectation, onCheckin, etats }
     }
   };
 
-  const statutBadge = isEnCours
-    ? (isOverdue
-      ? "bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/20"
-      : "bg-fleet/10 text-fleet border border-fleet/20")
-    : "bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700";
+  const statutLabel = isEnCours ? (isOverdue ? 'Retard de restitution' : 'En cours') : 'Dossier clôturé';
 
   const agentName = affectation.Agent ? `${affectation.Agent.nom} ${affectation.Agent.prenom}` : '—';
 
@@ -50,46 +33,29 @@ const AffectationDetailModal = ({ open, onClose, affectation, onCheckin, etats }
       onClose={onClose}
       title="FICHE AFFECTATION"
       maxWidth="4xl"
-      icon={ClipboardList}
       actions={<FermerButton onClick={onClose} />}
     >
       <div className="space-y-6">
         {/* ═══════════ 1. IDENTITÉ DU MOUVEMENT ═══════════ */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 overflow-hidden">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-6 p-6">
-            <div className="w-24 h-24 rounded-2xl bg-fleet/10 border-2 border-fleet/20 flex items-center justify-center shrink-0">
-              <ArrowRightLeft size={36} className="text-fleet" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-2 flex items-center gap-2">
-                <Fingerprint size={13} /> Mouvement Logistique
-              </p>
-              <h3 className="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight leading-tight">
-                {agentName}
-              </h3>
-              <div className="flex flex-wrap items-center gap-2 mt-4">
-                <Badge className={cn("h-8 text-xs font-bold uppercase tracking-wider px-4 rounded-lg", statutBadge)}>
-                  {isEnCours ? (isOverdue ? "RETARD DE RESTITUTION" : "EN COURS") : "DOSSIER CLÔTURÉ"}
-                </Badge>
-                {affectation.Projet?.nom && (
-                  <Badge className="h-8 text-xs font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 px-4 rounded-lg">
-                    <Briefcase size={13} className="mr-1.5" /> {affectation.Projet.nom}
-                  </Badge>
-                )}
-              </div>
-            </div>
-          </div>
+        <div className="pb-1">
+          <h3 className="text-xl font-semibold text-slate-900 dark:text-white leading-tight">
+            {agentName}
+          </h3>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5">
+            Statut : {statutLabel}
+            {affectation.Projet?.nom && <> · Projet : {affectation.Projet.nom}</>}
+          </p>
         </div>
 
         {/* ═══════════ 2. CADRE TEMPOREL ═══════════ */}
-        <DetailCard title="Cadre Temporel">
+        <DetailCard title="Cadre temporel">
           <div className="px-6 py-3 grid grid-cols-1 md:grid-cols-2 gap-x-14">
             <div>
-              <Row label="Date d'Affectation" value={new Date(affectation.date_affectation).toLocaleDateString('fr-FR')} />
+              <Row label="Date d'affectation" value={new Date(affectation.date_affectation).toLocaleDateString('fr-FR')} />
             </div>
             <div>
               <Row
-                label="Échéance Prévue"
+                label="Échéance prévue"
                 value={affectation.date_retour ? new Date(affectation.date_retour).toLocaleDateString('fr-FR') : 'Durée indéterminée'}
               />
             </div>
@@ -97,68 +63,65 @@ const AffectationDetailModal = ({ open, onClose, affectation, onCheckin, etats }
         </DetailCard>
 
         {/* ═══════════ 3. RESPONSABLE RATTACHÉ ═══════════ */}
-        <DetailCard title="Responsable Rattaché">
+        <DetailCard title="Responsable rattaché">
           <div className="px-6 py-3 grid grid-cols-1 md:grid-cols-2 gap-x-14">
             <div>
-              <Row label="Nom & Prénom" value={agentName} />
+              <Row label="Nom & prénom" value={agentName} />
             </div>
             <div>
-              <Row label="Matricule Interne" value={affectation.Agent?.matricule || '—'} />
+              <Row label="Matricule" value={affectation.Agent?.matricule || '—'} />
             </div>
           </div>
         </DetailCard>
 
         {/* ═══════════ 4. MATÉRIEL SOUS RESPONSABILITÉ ═══════════ */}
-        <DetailCard title="Matériel Sous Responsabilité">
+        <DetailCard title="Matériel sous responsabilité">
           <div className="px-6 py-3 grid grid-cols-1 md:grid-cols-2 gap-x-14">
             <div>
-              <Row label="Libellé Matériel" value={affectation.Materiel?.libelle || '—'} />
+              <Row label="Libellé" value={affectation.Materiel?.libelle || '—'} />
             </div>
             <div>
-              <Row label="Numéro de Série" value={affectation.Materiel?.numero_serie || '—'} mono />
-              <Row label="Catégorie Technique" value={affectation.Materiel?.TypeMateriel?.nom || 'STANDARD'} />
+              <Row label="Numéro de série" value={affectation.Materiel?.numero_serie || '—'} mono />
+              <Row label="Catégorie technique" value={affectation.Materiel?.TypeMateriel?.nom || '—'} />
             </div>
           </div>
         </DetailCard>
 
         {/* ═══════════ 5. CONTEXTE DE MISSION ═══════════ */}
-        <DetailCard title="Contexte de Mission">
+        <DetailCard title="Contexte de mission">
           <div className="px-6 py-5">
-            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
-              {affectation.commentaire || "Aucune observation technique consignée."}
+            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              {affectation.commentaire || "Aucune observation consignée."}
             </p>
           </div>
         </DetailCard>
 
         {/* ═══════════ 6. RESTITUTION ═══════════ */}
         {isEnCours && (
-          <DetailCard
-            title="Restitution du Matériel"
-            right={<ShieldCheck size={16} className="text-slate-400" />}
-          >
+          <DetailCard title="Restitution du matériel">
             {!showCheckinForm ? (
               <div className="px-6 py-6">
                 <button
                   onClick={() => setShowCheckinForm(true)}
-                  className="flex items-center gap-3 px-6 h-10 bg-fleet text-white rounded-xl text-xs font-bold uppercase tracking-widest shadow-lg shadow-fleet/20 hover:scale-[1.02] transition-all"
+                  className="flex items-center gap-3 px-6 h-10 bg-fleet text-white rounded-lg text-sm font-medium hover:bg-fleet-dark transition-colors"
                 >
                   <ArrowDownLeft size={16} />
-                  Enregistrer la Restitution
+                  Enregistrer la restitution
                 </button>
               </div>
             ) : (
               <form onSubmit={handleCheckinSubmit} className="px-6 py-6 space-y-5">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <SearchableSelect
-                    label="État au Retour *"
+                    label="État au retour *"
                     value={etats?.find(e => String(e.id) === String(checkinData.etat_retour))?.libelle || ""}
                     options={etats || []}
                     onChange={(val) => setCheckinData({ ...checkinData, etat_retour: val })}
                     getLabel={(o) => o.libelle}
-                    placeholder="SÉLECTIONNER L'ÉTAT"
+                    placeholder="Sélectionner l'état"
                   />
                   <div className="space-y-2">
-                    <label className="text-sm font-semibold text-slate-900 dark:text-white mb-2 block">Commentaire d'Audit</label>
+                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5 block">Commentaire</label>
                     <input
                       type="text"
                       value={checkinData.commentaire_retour}
@@ -169,11 +132,11 @@ const AffectationDetailModal = ({ open, onClose, affectation, onCheckin, etats }
                   </div>
                 </div>
                 <div className="flex justify-end gap-3 pt-2">
-                  <button type="button" onClick={() => setShowCheckinForm(false)} className="h-10 px-6 text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-colors">
+                  <button type="button" onClick={() => setShowCheckinForm(false)} className="h-10 px-6 text-sm text-slate-500 hover:text-slate-700 transition-colors">
                     Annuler
                   </button>
-                  <button type="submit" className="h-10 px-8 bg-fleet text-white rounded-xl text-xs font-bold uppercase tracking-widest shadow-lg shadow-fleet/10 hover:scale-[1.02] transition-all">
-                    Valider Retour
+                  <button type="submit" className="h-10 px-8 bg-fleet text-white rounded-lg text-sm font-medium hover:bg-fleet-dark transition-colors">
+                    Valider le retour
                   </button>
                 </div>
               </form>

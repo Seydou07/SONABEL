@@ -1,21 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { EditIcon } from 'lucide-react';
 import FormModal from '../../components/Modals/FormModal';
 import ModernModal from '../../components/ModernModal';
-import { User, Shield, Mail, Building, Lock, CheckCircle } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
+import { User, Mail, Lock } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { labelClass, inputClass, Card, SectionTitle, SearchableSelect, DetailCard, Row, FermerButton } from '../../components/form/FormFields';
-
-const InfoRow = ({ label, value, icon: Icon, colorClass = "text-slate-900" }) => (
-  <div className="flex flex-col py-3 group hover:bg-slate-50/50 px-4 rounded-2xl transition-all border-b border-slate-50 last:border-0 border-dashed">
-    <div className="flex items-center gap-2 mb-1.5">
-      {Icon && <Icon size={12} className="text-slate-400 group-hover:text-fleet transition-colors" />}
-      <span className="text-xs font-semibold text-slate-500 leading-none">{label}</span>
-    </div>
-    <span className={cn("text-sm font-semibold text-slate-800 break-all", colorClass)}>{value || '—'}</span>
-  </div>
-);
 
 const UserModal = ({ open, onClose, initialData, mode, onSave, projets = [] }) => {
   const [formData, setFormData] = useState({
@@ -101,8 +89,6 @@ const UserModal = ({ open, onClose, initialData, mode, onSave, projets = [] }) =
   };
 
   if (mode === 'view') {
-    const roleColor =
-      formData.role === 'admin' ? '#ef4444' : formData.role === 'manager' ? '#3b82f6' : '#10b981';
     const projetNom = projets.find(p => p.id === formData.projet_id)?.nom || 'SONABEL (Global)';
 
     return (
@@ -115,28 +101,13 @@ const UserModal = ({ open, onClose, initialData, mode, onSave, projets = [] }) =
         actions={<FermerButton onClick={onClose} />}
       >
         <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 overflow-hidden">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-6 p-6">
-              <div className="w-24 h-24 rounded-2xl bg-fleet/10 border-2 border-fleet/20 flex items-center justify-center shrink-0">
-                <User size={36} className="text-fleet" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-2 flex items-center gap-2">
-                  <Shield size={13} /> Compte @{formData.username}
-                </p>
-                <h3 className="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight leading-tight">
-                  {formData.nom} {formData.prenom}
-                </h3>
-                <div className="flex flex-wrap items-center gap-2 mt-4">
-                  <Badge
-                    style={{ backgroundColor: `${roleColor}15`, color: roleColor, borderColor: `${roleColor}30` }}
-                    className="h-8 text-xs font-bold uppercase tracking-wider border px-4 rounded-lg"
-                  >
-                    {getRoleLabel(formData.role)}
-                  </Badge>
-                </div>
-              </div>
-            </div>
+          <div className="pb-1">
+            <h3 className="text-xl font-semibold text-slate-900 dark:text-white leading-tight">
+              {formData.nom} {formData.prenom}
+            </h3>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5">
+              Rôle : {getRoleLabel(formData.role)} · Login : {formData.username}
+            </p>
           </div>
 
           <DetailCard title="Identité & Contact">
@@ -162,12 +133,6 @@ const UserModal = ({ open, onClose, initialData, mode, onSave, projets = [] }) =
             </div>
           </DetailCard>
 
-          <div className="flex gap-3 p-4 bg-emerald-50 dark:bg-emerald-500/5 border border-emerald-100 dark:border-emerald-900/30 rounded-2xl">
-            <CheckCircle size={16} className="text-emerald-500 shrink-0 mt-0.5" />
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              Compte actif et certifié sur le domaine central de gestion SONABEL
-            </p>
-          </div>
         </div>
       </ModernModal>
     );

@@ -1,10 +1,9 @@
 // pages/projets/ProjetModal.jsx — Vue détaillée avec agents + matériels dynamiques
 import React, { useState, useEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Calendar, DollarSign, Building, Package, User, FileText } from 'lucide-react';
+import { Building } from 'lucide-react';
 import api from '../../services/api';
 import ModernModal from '../../components/ModernModal';
-import { Badge } from '../../components/ui/Badge';
 import { cn } from '../../utils/cn';
 import { labelClass, inputClass, Card, SectionTitle, SearchableSelect, textareaClass, DetailCard, Row, FermerButton } from '../../components/form/FormFields';
 
@@ -119,26 +118,14 @@ const ProjetModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
         actions={<FermerButton onClick={onClose} />}
       >
         <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 overflow-hidden">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-6 p-6">
-              <div className="w-24 h-24 rounded-2xl bg-fleet/10 border-2 border-fleet/20 flex items-center justify-center shrink-0">
-                <Building size={36} className="text-fleet" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">Projet Sectoriel</p>
-                <h3 className="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight leading-tight">
-                  {formData.nom || '—'}
-                </h3>
-                <div className="flex flex-wrap items-center gap-2 mt-4">
-                  <Badge className={cn("h-8 text-xs font-bold uppercase tracking-wider border px-4 rounded-lg", statut.bg, statut.text)}>
-                    {statut.label}
-                  </Badge>
-                  <Badge className="h-8 text-xs font-bold uppercase tracking-wider bg-fleet/10 text-fleet border border-fleet/20 px-4 rounded-lg">
-                    <DollarSign size={13} className="mr-1.5" /> {budget}
-                  </Badge>
-                </div>
-              </div>
-            </div>
+          <div className="pb-1">
+            <h3 className="text-xl font-semibold text-slate-900 dark:text-white leading-tight">
+              {formData.nom || '—'}
+            </h3>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5">
+              Statut : {statut.label} · Budget : {budget}
+              {getUniteLabel(formData.unite_id) !== '—' && <> · Unité : {getUniteLabel(formData.unite_id)}</>}
+            </p>
           </div>
 
           <DetailCard title="Informations Administratives">
@@ -166,20 +153,15 @@ const ProjetModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
             {agents.length > 0 ? (
               <div className="px-6 py-4 space-y-2">
                 {agents.map(agent => (
-                  <div key={agent.id} className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 last:border-0 group">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-fleet/10 text-fleet flex items-center justify-center text-xs font-bold uppercase">
-                        {agent.nom?.charAt(0)}{agent.prenom?.charAt(0)}
-                      </div>
-                      <span className="text-sm font-semibold text-slate-900 dark:text-white">{agent.nom} {agent.prenom}</span>
-                    </div>
-                    <span className="text-xs font-medium text-slate-500">{agent.matricule}</span>
+                  <div key={agent.id} className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
+                    <span className="text-sm text-slate-900 dark:text-white">{agent.nom} {agent.prenom}</span>
+                    <span className="text-sm text-slate-500 font-mono">{agent.matricule}</span>
                   </div>
                 ))}
               </div>
             ) : (
               <div className="px-6 py-10 text-center">
-                <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Aucun agent affecté</p>
+                <p className="text-xs text-slate-400">Aucun agent affecté</p>
               </div>
             )}
           </DetailCard>
@@ -188,20 +170,15 @@ const ProjetModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
             {affectations.length > 0 ? (
               <div className="px-6 py-4 space-y-2">
                 {affectations.map(aff => (
-                  <div key={aff.id} className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 last:border-0 group">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-fleet/10 text-fleet flex items-center justify-center shrink-0">
-                        <Package size={15} />
-                      </div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white uppercase truncate max-w-[220px]">{aff.Materiel?.libelle || '—'}</span>
-                    </div>
-                    <span className="font-mono text-xs font-bold text-fleet">{aff.Materiel?.numero_serie || '—'}</span>
+                  <div key={aff.id} className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
+                    <span className="text-sm text-slate-900 dark:text-white truncate max-w-[220px]">{aff.Materiel?.libelle || '—'}</span>
+                    <span className="font-mono text-sm text-fleet">{aff.Materiel?.numero_serie || '—'}</span>
                   </div>
                 ))}
               </div>
             ) : (
               <div className="px-6 py-10 text-center">
-                <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Aucun matériel listé</p>
+                <p className="text-xs text-slate-400">Aucun matériel listé</p>
               </div>
             )}
           </DetailCard>

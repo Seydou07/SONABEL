@@ -10,7 +10,7 @@ const inputClass = (hasError) => cn(
   hasError ? "border-rose-500 ring-rose-500/10" : "border-slate-900 dark:border-slate-600 focus:border-fleet"
 );
 // Style identique au select de ProjetModal (Unité, statut...) — champ recherche inclus
-const selectClass = "w-full h-12 px-4 bg-white dark:bg-slate-950 border-2 border-slate-900 dark:border-slate-600 rounded-xl text-sm font-medium text-slate-900 dark:text-white outline-none transition-colors focus:border-fleet cursor-pointer placeholder:text-slate-400";
+const selectClass = "w-full h-11 px-3.5 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white outline-none transition-all focus:border-fleet focus:ring-2 focus:ring-fleet/15 cursor-pointer placeholder:text-slate-400";
 
 const SectionTitle = ({ children }) => (
   <h3 className="text-sm font-bold text-fleet flex items-center gap-2">
@@ -59,7 +59,7 @@ const SearchableSelect = ({ label, value, onChange, options, placeholder }) => {
       </div>
 
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-2 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-[100001] overflow-hidden overflow-y-auto max-h-60 no-scrollbar">
+        <div className="absolute top-full left-0 right-0 mt-2 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg z-[100001] overflow-hidden overflow-y-auto max-h-60 no-scrollbar">
           <div className="p-1">
             {filtered.length > 0 ? (
               filtered.map((o) => (
@@ -386,7 +386,7 @@ const AgentModalModernV2 = ({ open, onClose, initialData, mode, onSave, fonction
                 </div>
 
                 {projetDropdownOpen && (
-                  <div className="absolute top-full left-0 right-0 mt-2 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-[100001] overflow-hidden overflow-y-auto max-h-60 no-scrollbar">
+                  <div className="absolute top-full left-0 right-0 mt-2 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg z-[100001] overflow-hidden overflow-y-auto max-h-60 no-scrollbar">
                     <div className="p-1">
                       {filteredProjets.length > 0 ? (
                         filteredProjets.map((projet) => {

@@ -1,11 +1,6 @@
 // pages/marques/index.jsx
 import React, { useState, useEffect } from 'react';
 import {
-  Box,
-  Snackbar,
-  Alert
-} from '@mui/material';
-import {
   Plus as AddIcon,
   Edit2 as EditIcon,
   Trash2 as DeleteIcon,
@@ -15,6 +10,7 @@ import {
 
 import { DataTable } from '../../components';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
+import Toast from '../../components/Toast';
 import MarqueModal from './MarqueModal';
 import marqueService from '../../services/marqueService';
 
@@ -118,7 +114,7 @@ const MarquesPage = ({ userRole }) => {
 
   return (
     <>
-      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh' }}>
+      <div className="min-h-full">
         <div className="max-w-4xl mx-auto">
           <DataTable
             searchTerm={searchTerm}
@@ -147,7 +143,7 @@ const MarquesPage = ({ userRole }) => {
                 field: 'type',
                 headerName: 'Type',
                 renderCell: ({ row }) => (
-                  <span className="text-[10px] font-bold text-slate-800 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg uppercase tracking-tight">
+                  <span className="text-sm font-medium text-slate-800">
                     {row.type || '—'}
                   </span>
                 )
@@ -190,7 +186,7 @@ const MarquesPage = ({ userRole }) => {
               onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
           />
         </div>
-      </Box>
+      </div>
 
       <MarqueModal
         open={modalOpen}
@@ -220,20 +216,7 @@ const MarquesPage = ({ userRole }) => {
         onCancel={() => setConfirmDelete({ open: false, id: null })}
       />
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      <Toast snackbar={snackbar} onClose={() => setSnackbar({ ...snackbar, open: false })} />
     </>
   );
 };

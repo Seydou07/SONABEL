@@ -3,65 +3,65 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
-// Intitulés de champs : noirs, taille lisible, pas de majuscules agressives
-export const labelClass = "text-sm font-semibold text-slate-900 dark:text-white mb-2 block";
+// Intitulés de champs
+export const labelClass = "text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5 block";
 
-// Champs : rectangle noir visible, fond blanc net, texte lisible, placeholder gris naturel
+// Champs : bordure fine, focus marqué au vert institutionnel
 export const inputClass = (hasError) => cn(
-  "w-full h-12 px-4 bg-white dark:bg-slate-950 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white outline-none transition-colors placeholder:text-slate-400",
-  hasError ? "border-rose-500 dark:border-rose-500" : "border-slate-900 dark:border-slate-600 focus:border-fleet"
+  "w-full h-11 px-3.5 bg-white dark:bg-slate-950 border rounded-lg text-sm text-slate-900 dark:text-white outline-none transition-all placeholder:text-slate-400",
+  hasError ? "border-rose-500 dark:border-rose-500" : "border-slate-300 dark:border-slate-600 focus:border-fleet focus:ring-2 focus:ring-fleet/15"
 );
 
 // Select natif / champ recherche — même style que les champs
-export const selectClass = "w-full h-12 px-4 bg-white dark:bg-slate-950 border-2 border-slate-900 dark:border-slate-600 rounded-xl text-sm font-medium text-slate-900 dark:text-white outline-none transition-colors focus:border-fleet cursor-pointer placeholder:text-slate-400";
+export const selectClass = "w-full h-11 px-3.5 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white outline-none transition-all focus:border-fleet focus:ring-2 focus:ring-fleet/15 cursor-pointer placeholder:text-slate-400";
 
-// Textarea : fond blanc (vide), rectangle noir visible, texte lisible
-export const textareaClass = "w-full p-4 bg-white dark:bg-slate-950 border-2 border-slate-900 dark:border-slate-600 rounded-xl text-sm font-medium text-slate-900 dark:text-white outline-none transition-colors resize-none focus:border-fleet placeholder:text-slate-400";
+// Textarea
+export const textareaClass = "w-full p-3.5 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded-lg text-sm text-slate-900 dark:text-white outline-none transition-all resize-none focus:border-fleet focus:ring-2 focus:ring-fleet/15 placeholder:text-slate-400";
 
 export const SectionTitle = ({ children }) => (
-  <h3 className="text-sm font-bold text-fleet flex items-center gap-2">
-    <div className="w-1.5 h-1.5 bg-fleet rounded-full" />
+  <h3 className="text-sm font-semibold text-fleet flex items-center gap-2">
+    <div className="w-1 h-4 bg-fleet rounded-full" />
     {children}
   </h3>
 );
 
-// Carte bordée identique au modal agent
+// Carte bordée
 export const Card = ({ children, className }) => (
-  <div className={cn("rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-5", className)}>
+  <div className={cn("rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-5", className)}>
     {children}
   </div>
 );
 
-// ════════════════════ Fiche détail (style AgentDetailModal) ════════════════════
+// ════════════════════ Fiche détail ════════════════════
 export const Row = ({ label, value, mono }) => (
-  <div className="flex items-center justify-between gap-6 py-3.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
-    <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0">{label}</span>
-    <span className={cn("text-sm font-bold text-slate-900 dark:text-white text-right break-words", mono && "font-mono text-fleet")}>
+  <div className="flex items-center justify-between gap-6 py-3 border-b border-slate-100 dark:border-slate-800 last:border-0">
+    <span className="text-sm text-slate-500 dark:text-slate-400 shrink-0">{label}</span>
+    <span className={cn("text-sm font-semibold text-slate-900 dark:text-white text-right break-words", mono && "font-mono text-fleet")}>
       {value || '—'}
     </span>
   </div>
 );
 
 export const DetailCard = ({ title, right, children, className }) => (
-  <div className={cn("rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden", className)}>
-    <div className="px-6 py-4 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
-      <h4 className="text-sm font-black uppercase tracking-wider text-slate-800 dark:text-white">{title}</h4>
+  <div className={cn("rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden", className)}>
+    <div className="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+      <h4 className="text-sm font-semibold text-slate-800 dark:text-white">{title}</h4>
       {right}
     </div>
     {children}
   </div>
 );
 
-export const FermerButton = ({ onClick, children = 'FERMER' }) => (
+export const FermerButton = ({ onClick, children = 'Fermer' }) => (
   <button
     onClick={onClick}
-    className="h-11 rounded-xl px-10 font-bold text-slate-500 border border-slate-200 text-xs uppercase tracking-widest hover:bg-slate-50 transition-all"
+    className="h-10 px-6 rounded-lg font-medium text-slate-600 border border-slate-300 dark:border-slate-600 text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
   >
     {children}
   </button>
 );
 
-// Liste déroulante avec recherche (look select natif ProjetModal + champ filtrable)
+// Liste déroulante avec recherche
 export const SearchableSelect = ({ label, value, onChange, options, placeholder, getLabel, renderOption, error, onClear }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -118,7 +118,7 @@ export const SearchableSelect = ({ label, value, onChange, options, placeholder,
       </div>
 
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-2 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-[100001] overflow-hidden overflow-y-auto max-h-60 no-scrollbar">
+        <div className="absolute top-full left-0 right-0 mt-2 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg z-[100001] overflow-hidden overflow-y-auto max-h-60 no-scrollbar">
           <div className="p-1">
             {filtered.length > 0 ? (
               filtered.map((o) => (
@@ -130,7 +130,7 @@ export const SearchableSelect = ({ label, value, onChange, options, placeholder,
                     setIsOpen(false);
                     setSearchTerm('');
                   }}
-                  className="w-full px-4 py-3 text-left hover:bg-fleet hover:text-white transition-all rounded-xl group flex flex-col justify-center gap-1"
+                  className="w-full px-4 py-3 text-left hover:bg-fleet hover:text-white transition-colors rounded-lg group flex flex-col justify-center gap-1"
                 >
                   {renderOption ? (
                     renderOption(o)

@@ -15,7 +15,6 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  Bookmark,
   Building2
 } from 'lucide-react';
 import sonabelLogo from '../assets/sonabel.png';
@@ -41,22 +40,22 @@ const Sidebar = ({ mobileOpen, onClose, collapsed, onLogout, userRole }) => {
   const filteredItems = menuItems.filter(item => !item.adminOnly || userRole === 'admin');
 
   const SidebarContent = (
-    <div className="h-full flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-      {/* Header (Logo) */}
-      <div className="h-16 flex items-center bg-fleet px-4 shrink-0 overflow-hidden shadow-md">
-        <div className="flex items-center gap-3">
+    <div className="h-full flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
+      {/* Header institutionnel */}
+      <div className="h-16 flex items-center px-4 bg-fleet shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
           <img
             src={sonabelLogo}
             alt="Logo"
-            className="w-16 h-12 object-contain"
+            className="w-14 h-11 object-contain shrink-0"
           />
           {!collapsed && (
-            <div className="flex flex-col leading-tight overflow-hidden animate-in fade-in slide-in-from-left-2 duration-300">
-              <span className="text-sm font-bold tracking-tight text-white uppercase truncate">
-                Gestion
+            <div className="flex flex-col leading-tight min-w-0">
+              <span className="text-base font-bold text-white tracking-tight truncate">
+                SONABEL
               </span>
-              <span className="text-[10px] font-bold text-white/80 uppercase tracking-wider">
-                Matériel
+              <span className="text-xs text-white/70 truncate">
+                Gestion du parc matériel
               </span>
             </div>
           )}
@@ -64,8 +63,8 @@ const Sidebar = ({ mobileOpen, onClose, collapsed, onLogout, userRole }) => {
       </div>
 
       {/* Navigation Links */}
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 no-scrollbar px-0">
-        <ul className="space-y-1">
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-3 px-3 no-scrollbar">
+        <ul className="space-y-0.5">
           {filteredItems.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path;
@@ -75,19 +74,20 @@ const Sidebar = ({ mobileOpen, onClose, collapsed, onLogout, userRole }) => {
                 <NavLink
                   to={item.path}
                   onClick={mobileOpen ? onClose : undefined}
+                  title={collapsed ? item.text : undefined}
                   className={({ isActive }) => cn(
-                    "group flex items-center gap-2 pl-0.5 pr-2 py-3 transition-all duration-200 border-r-4 font-bold text-sm tracking-tight no-underline",
+                    "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors",
                     isActive 
-                      ? "bg-fleet/[0.04] text-fleet border-fleet" 
-                      : "text-slate-500/60 hover:bg-slate-50 hover:text-fleet border-transparent"
+                      ? "bg-fleet/[0.07] text-fleet font-semibold" 
+                      : "text-slate-600 hover:bg-slate-50 hover:text-fleet"
                   )}
                 >
                   <Icon className={cn(
-                    "w-5 h-5 shrink-0 transition-colors",
-                    isActive ? "text-fleet" : "text-slate-400 group-hover:text-fleet"
+                    "w-[18px] h-[18px] shrink-0",
+                    isActive ? "text-fleet" : "text-slate-400"
                   )} />
                   {!collapsed && (
-                    <span className="truncate animate-in fade-in slide-in-from-left-2 duration-300">{item.text}</span>
+                    <span className="truncate">{item.text}</span>
                   )}
                 </NavLink>
               </li>
@@ -97,16 +97,17 @@ const Sidebar = ({ mobileOpen, onClose, collapsed, onLogout, userRole }) => {
       </nav>
 
       {/* Footer Action (Logout) */}
-      <div className="h-16 flex items-center shrink-0 border-t border-slate-100 dark:border-slate-800 px-4">
+      <div className="px-3 py-3 border-t border-slate-100 dark:border-slate-800">
         <button
           onClick={onLogout}
           className={cn(
-            "w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-bold text-sm tracking-tight text-rose-600 hover:bg-rose-50",
+            "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors",
             collapsed && "justify-center px-0"
           )}
+          title={collapsed ? 'Déconnexion' : undefined}
         >
-          <LogOut className="w-5 h-5 shrink-0" />
-          {!collapsed && <span className="animate-in fade-in slide-in-from-left-2 duration-300">Déconnexion</span>}
+          <LogOut className="w-[18px] h-[18px] shrink-0" />
+          {!collapsed && <span className="truncate">Déconnexion</span>}
         </button>
       </div>
     </div>
@@ -117,7 +118,7 @@ const Sidebar = ({ mobileOpen, onClose, collapsed, onLogout, userRole }) => {
       {/* Mobile Backdrop */}
       {mobileOpen && (
         <div 
-          className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] lg:hidden"
+          className="fixed inset-0 bg-slate-900/40 z-[60] lg:hidden"
           onClick={onClose}
         />
       )}
@@ -126,7 +127,7 @@ const Sidebar = ({ mobileOpen, onClose, collapsed, onLogout, userRole }) => {
       <aside
         className={cn(
           "fixed top-0 left-0 h-full z-[70] transition-all duration-300 transform lg:translate-x-0",
-          collapsed ? "w-20" : "w-72",
+          collapsed ? "w-[68px]" : "w-64",
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import ModernModal from '../../components/ModernModal';
 import { cn } from '../../utils/cn';
-import { Badge } from '../../components/ui/Badge';
 import { Building2, Code, Type, ChevronDown, X, Check } from 'lucide-react';
 import { labelClass, inputClass, Card, SectionTitle, textareaClass, DetailCard, Row, FermerButton } from '../../components/form/FormFields';
 
@@ -138,28 +137,14 @@ const UniteModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
         actions={<FermerButton onClick={onClose} />}
       >
         <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 overflow-hidden">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-6 p-6">
-              <div className="w-24 h-24 rounded-2xl bg-fleet/10 border-2 border-fleet/20 flex items-center justify-center shrink-0">
-                <Building2 size={36} className="text-fleet" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">{formData.code || 'Désignation de l\'unité'}</p>
-                <h3 className="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight leading-tight">
-                  {formData.nom || '—'}
-                </h3>
-                <div className="flex flex-wrap items-center gap-2 mt-4">
-                  {formData.sigle && (
-                    <Badge className="h-8 text-xs font-bold uppercase tracking-wider bg-fleet/10 text-fleet border border-fleet/20 px-4 rounded-lg">
-                      {formData.sigle}
-                    </Badge>
-                  )}
-                  <Badge className="h-8 text-xs font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 px-4 rounded-lg">
-                    {getTypeLabel(formData.type_unite)}
-                  </Badge>
-                </div>
-              </div>
-            </div>
+          <div className="pb-1">
+            <h3 className="text-xl font-semibold text-slate-900 dark:text-white leading-tight">
+              {formData.nom || '—'}
+            </h3>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5">
+              {formData.code || 'Unité'} · {getTypeLabel(formData.type_unite)}
+              {formData.sigle && <> · {formData.sigle}</>}
+            </p>
           </div>
 
           <DetailCard title="Informations">
@@ -190,12 +175,9 @@ const UniteModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
                 {sousUnites.map(u => (
                   <div key={u.id} className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 last:border-0 group">
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-fleet/10 text-fleet flex items-center justify-center text-xs font-bold uppercase">
-                        {u.nom?.charAt(0)}{u.nom?.charAt(1) || ''}
-                      </div>
                       <div>
-                        <span className="text-sm font-semibold text-slate-900 dark:text-white block leading-tight">{u.nom}</span>
-                        {u.sigle && <span className="text-xs font-medium text-slate-500">{u.sigle}</span>}
+                        <span className="text-sm font-medium text-slate-900 dark:text-white block leading-tight">{u.nom}</span>
+                        {u.sigle && <span className="text-xs text-slate-500">{u.sigle}</span>}
                       </div>
                     </div>
                     <span className="text-xs font-medium text-slate-500">{u.code}</span>
@@ -213,8 +195,8 @@ const UniteModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
     <ModernModal open={open} onClose={onClose} title="FICHE UNITÉ" icon={Building2} maxWidth="4xl" className="max-h-[96vh]"
       actions={
         <>
-          <button onClick={onClose} type="button" className="h-10 px-8 text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600 transition-colors">ANNULER</button>
-          <button onClick={handleSubmit} type="button" className="h-10 px-12 bg-fleet text-white rounded-xl text-[10px] font-bold uppercase tracking-wider shadow-xl shadow-fleet/20 hover:scale-[1.02] active:scale-95 transition-all">ENREGISTRER</button>
+          <button onClick={onClose} type="button" className="h-10 px-8 text-sm font-medium text-slate-400 hover:text-slate-600 transition-colors">ANNULER</button>
+          <button onClick={handleSubmit} type="button" className="h-10 px-12 bg-fleet text-white rounded-xl text-sm font-medium shadow-xl shadow-fleet/20 hover:scale-[1.02] active:scale-95 transition-all">ENREGISTRER</button>
         </>
       }
     >
@@ -232,7 +214,7 @@ const UniteModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
                     className={cn(inputClass(errors.code), "pl-10")}
                     placeholder="Ex: DSI, DAF, DRH..." />
                 </div>
-                {errors.code && <p className="text-rose-500 text-[9px] font-bold mt-2 uppercase ml-1">{errors.code}</p>}
+                {errors.code && <p className="text-rose-500 text-xs font-medium mt-2 uppercase ml-1">{errors.code}</p>}
               </div>
 
               <div className="group">
@@ -250,7 +232,7 @@ const UniteModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
                     className={cn(inputClass(errors.nom), "pl-10")}
                     placeholder="Ex: Direction des Systèmes d'Information" />
                 </div>
-                {errors.nom && <p className="text-rose-500 text-[9px] font-bold mt-2 uppercase ml-1">{errors.nom}</p>}
+                {errors.nom && <p className="text-rose-500 text-xs font-medium mt-2 uppercase ml-1">{errors.nom}</p>}
               </div>
 
               {/* Type d'unité - recherche libre */}
@@ -264,15 +246,15 @@ const UniteModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
                   <ChevronDown onClick={() => setTypeOpen(!typeOpen)} className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 cursor-pointer" />
                 </div>
                 {typeOpen && (
-                  <div className="absolute top-full left-0 right-0 mt-2 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-[100001] overflow-hidden overflow-y-auto max-h-48 no-scrollbar">
+                  <div className="absolute top-full left-0 right-0 mt-2 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg z-[100001] overflow-hidden overflow-y-auto max-h-48 no-scrollbar">
                     <div className="p-1">
                       {filteredTypes.length > 0 ? filteredTypes.map(opt => (
                         <button key={opt.value} type="button" onClick={() => selectType(opt.value, opt.label)}
                           className="w-full px-4 py-3 text-left hover:bg-fleet hover:text-white transition-all rounded-xl flex items-center justify-between group">
-                          <span className="text-[10px] font-bold text-slate-900 dark:text-white uppercase tracking-tight group-hover:text-white transition-colors">{opt.label}</span>
+                          <span className="text-sm font-medium text-slate-900 dark:text-white uppercase tracking-tight group-hover:text-white transition-colors">{opt.label}</span>
                         </button>
                       )) : (
-                        <div className="px-4 py-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center italic">Aucune correspondance</div>
+                        <div className="px-4 py-6 text-sm font-medium text-slate-400 uppercase tracking-widest text-center italic">Aucune correspondance</div>
                       )}
                     </div>
                   </div>
@@ -294,7 +276,7 @@ const UniteModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
                     {formData.sous_unites_ids.map(id => {
                       const u = unites?.find(u => u.id === id);
                       return u ? (
-                        <span key={id} className="inline-flex items-center gap-2 px-3.5 py-2 bg-fleet/10 text-fleet border border-fleet/20 rounded-xl text-[10px] font-bold uppercase tracking-tight">
+                        <span key={id} className="inline-flex items-center gap-2 px-3.5 py-2 bg-fleet/10 text-fleet border border-fleet/20 rounded-xl text-sm font-medium">
                           {u.sigle || u.nom}
                           <button type="button" onClick={() => removeSubUnite(id)} className="hover:text-red-500 transition-colors"><X size={13} /></button>
                         </span>
@@ -313,7 +295,7 @@ const UniteModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
                 </div>
 
                 {subOpen && (
-                  <div className="absolute top-full left-0 right-0 mt-2 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-[100001] overflow-hidden overflow-y-auto max-h-48 no-scrollbar">
+                  <div className="absolute top-full left-0 right-0 mt-2 min-w-[320px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg z-[100001] overflow-hidden overflow-y-auto max-h-48 no-scrollbar">
                     <div className="p-1">
                       {filteredSubs.length > 0 ? filteredSubs.map(u => {
                         const isSelected = formData.sous_unites_ids.includes(u.id);
@@ -321,8 +303,8 @@ const UniteModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
                           <button key={u.id} type="button" onClick={() => toggleSubUnite(u.id)}
                             className={cn("w-full px-4 py-3 text-left hover:bg-fleet hover:text-white transition-all rounded-xl flex items-center justify-between gap-2 group", isSelected && "bg-fleet/10")}>
                             <div>
-                              <span className={cn("text-[10px] font-bold uppercase tracking-tight block", isSelected ? "text-fleet" : "text-slate-900 dark:text-white group-hover:text-white")}>{u.nom}</span>
-                              <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider group-hover:text-white/70">{u.code} {u.sigle ? `| ${u.sigle}` : ''}</span>
+                              <span className={cn("text-sm font-medium block", isSelected ? "text-fleet" : "text-slate-900 dark:text-white group-hover:text-white")}>{u.nom}</span>
+                              <span className="text-xs text-slate-400 group-hover:text-white/70">{u.code} {u.sigle ? `| ${u.sigle}` : ''}</span>
                             </div>
                             {isSelected && (
                               <div className="w-5 h-5 rounded-md bg-fleet flex items-center justify-center shrink-0"><Check size={12} className="text-white" /></div>
@@ -330,7 +312,7 @@ const UniteModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
                           </button>
                         );
                       }) : (
-                        <div className="px-4 py-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center italic">Aucune correspondance</div>
+                        <div className="px-4 py-6 text-sm font-medium text-slate-400 uppercase tracking-widest text-center italic">Aucune correspondance</div>
                       )}
                     </div>
                   </div>

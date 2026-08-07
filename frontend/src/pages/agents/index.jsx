@@ -1,20 +1,5 @@
 // pages/agents/index.jsx
 import React, { useState, useEffect } from 'react';
-import {
-  Box,
-  Button,
-  Paper,
-  Typography,
-  IconButton,
-  Tooltip,
-  Snackbar,
-  Alert,
-  InputAdornment,
-  TextField,
-  TablePagination,
-  Stack,
-  Chip
-} from '@mui/material';
 import { 
   Eye as ViewIcon, 
   Edit2 as EditIcon, 
@@ -26,6 +11,7 @@ import {
   Filter
 } from 'lucide-react';
 import { DataTable } from '../../components';
+import Toast from '../../components/Toast';
 
 const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
   const variants = {
@@ -47,6 +33,7 @@ const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
 
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
+import { wrapRowHeight } from '../../utils/excel';
 
 
 
@@ -316,6 +303,7 @@ const AgentsPage = ({ userRole }) => {
       setLoading(true);
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet('Agents');
+      worksheet.views = [{ state: 'frozen', ySplit: 1 }];
 
       worksheet.columns = [
         { header: 'MATRICULE', key: 'matricule', width: 15 },
@@ -345,23 +333,28 @@ const AgentsPage = ({ userRole }) => {
         const matList = (agent.Affectations || [])
           .filter(a => a.statut === 'en_cours' && a.Materiel)
           .map(a => `${a.Materiel.libelle} (${a.Materiel.numero_serie})`)
-          .join(', ');
+          .join('\n');
 
-        const row = worksheet.addRow({
+        const dataRow = {
           matricule: agent.matricule || '—',
           nom: agent.nom || '—',
           prenom: agent.prenom || '—',
           unite: agent.unite?.sigle || agent.unite?.nom || '—',
           fonction: agent.Fonction?.nom || agent.fonction || '—',
           projet: (agent.projetsAffectes && agent.projetsAffectes.length > 0) 
-            ? agent.projetsAffectes.map(p => p.nom).join(', ') 
+            ? agent.projetsAffectes.map(p => p.nom).join('\n') 
             : (agent.projet?.nom || '—'),
           telephone: agent.telephone || '—',
           email: agent.email || '—',
           materiel: matList || 'Aucun'
-        });
-        row.height = 25;
-        row.alignment = { vertical: 'middle' };
+        };
+
+        const row = worksheet.addRow(dataRow);
+        row.height = wrapRowHeight(
+          worksheet.columns.map(c => dataRow[c.key]),
+          worksheet.columns.map(c => c.width)
+        );
+        row.alignment = { vertical: 'middle', wrapText: true };
         row.eachCell((cell) => {
           cell.border = {
             top: { style: 'thin', color: { argb: 'E2E8F0' } },
@@ -406,116 +399,9 @@ const AgentsPage = ({ userRole }) => {
 
 
 
-  // pages/agents/index.jsx - Colonnes CORRIGÉES
-  const columns = [
-    {
-      field: 'matricule',
-      headerName: 'Matricule',
-      width: 120,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => params?.row?.matricule || '—'
-    },
-    {
-      field: 'nom',
-      headerName: 'Nom',
-      width: 150,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => params?.row?.nom || '—'
-    },
-    {
-      field: 'prenom',
-      headerName: 'Prénom',
-      width: 150,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => params?.row?.prenom || '—'
-    },
-    {
-      field: 'fonction',
-      headerName: 'Fonction',
-      width: 180,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        const directFonction = params?.row?.fonction;
-        if (directFonction) return directFonction;
-        const fonctionObj = params?.row?.Fonction;
-        return fonctionObj?.nom || '—';
-      }
-    },
-    {
-      field: 'projet',
-      headerName: 'Projet Actuel',
-      width: 180,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => {
-        const projetNom = params?.row?.projet?.nom || params?.row?.projet_nom;
-        if (!projetNom) {
-          return (
-            <Typography variant="body2" sx={{ color: '#94a3b8', fontStyle: 'italic' }}>
-              Non affecté
-            </Typography>
-          );
-        }
-        return projetNom;
-      }
-    },
-    {
-      field: 'telephone',
-      headerName: 'Téléphone',
-      width: 130,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => params?.row?.telephone || '—'
-    },
-    {
-      field: 'email',
-      headerName: 'Email',
-      width: 200,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => params?.row?.email || '—'
-    },
-    {
-      field: 'actions',
-      headerName: 'Actions',
-      width: 150,
-      sortable: false,
-      disableColumnMenu: true,
-      renderCell: (params) => (
-        <Stack direction="row" spacing={0.5}>
-          <Tooltip title="Voir détails">
-            <IconButton color="info" size="small" onClick={() => handleOpenModal('view', params.row)}>
-              <ViewIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          {userRole !== 'user' && (
-            <Tooltip title="Modifier">
-              <IconButton color="primary" size="small" onClick={() => handleOpenModal('edit', params.row)}>
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-          {userRole !== 'user' && (
-            <Tooltip title="Supprimer">
-              <IconButton color="error" size="small" onClick={() => handleDelete(params.row)}>
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          )}
-        </Stack>
-      )
-    }
-  ];
-
-
-
   return (
     <>
-      <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh' }}>
+      <div className="min-h-full">
         <DataTable
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -530,11 +416,11 @@ const AgentsPage = ({ userRole }) => {
           }}
           filters={userRole === 'admin' && (
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-600 px-3 h-9">
                 <Filter size={16} className="text-slate-400" />
                 <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
-                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer">
-                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  className="bg-transparent text-sm text-slate-600 dark:text-slate-300 outline-none cursor-pointer">
+                  <option value="ALL">Toutes les unités</option>
                   {unites.map(u => (
                     <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
                   ))}
@@ -547,7 +433,7 @@ const AgentsPage = ({ userRole }) => {
               field: 'matricule',
               headerName: 'Matricule',
               renderCell: ({ row }) => (
-                <span className="text-[11px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-800/50 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                <span className="text-xs font-semibold text-slate-500">
                   {row.matricule || '—'}
                 </span>
               )
@@ -574,34 +460,34 @@ const AgentsPage = ({ userRole }) => {
               field: 'unite',
               headerName: 'Unité',
               renderCell: ({ row }) => (
-                <span className="text-[11px] font-bold text-slate-800 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md uppercase tracking-tight">
+                <span className="text-xs font-semibold text-slate-800">
                   {row.unite?.sigle || row.unite?.nom || '—'}
                 </span>
               )
             },
             {
               field: 'projet',
-              headerName: 'Projets',
+              headerName: 'Projet',
               renderCell: ({ row }) => {
                 const projetsAffectes = row.projetsAffectes || [];
                 const projetLegacy = row.projet?.nom || row.projet_nom;
                 
                 if (projetsAffectes.length > 0) {
                   return (
-                    <div className="flex flex-col gap-1.5 max-h-[120px] overflow-y-auto no-scrollbar">
+                    <div className="flex flex-col gap-0.5">
                       {projetsAffectes.map(p => (
-                        <div key={p.id} className="font-bold text-slate-800 dark:text-slate-200 uppercase text-[11px] leading-tight border-b border-slate-50 pb-1 last:border-0">
+                        <span key={p.id} className="text-slate-700 dark:text-slate-300 leading-tight">
                           {p.nom}
-                        </div>
+                        </span>
                       ))}
                     </div>
                   );
                 }
                 
                 return projetLegacy ? (
-                  <span className="text-slate-800 dark:text-slate-200 font-bold text-[11px] uppercase">{projetLegacy}</span>
+                  <span className="text-slate-700 dark:text-slate-300">{projetLegacy}</span>
                 ) : (
-                  <span className="text-slate-300 italic text-[11px]">Non affecté</span>
+                  <span className="text-slate-300 italic text-xs">Non affecté</span>
                 );
               }
             },
@@ -611,7 +497,7 @@ const AgentsPage = ({ userRole }) => {
               renderCell: ({ row }) => (
                 <div className="flex flex-col">
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{row.telephone || '—'}</span>
-                  {row.email && <span className="text-[10px] text-slate-400 truncate max-w-[120px]">{row.email}</span>}
+                  {row.email && <span className="text-xs text-slate-400 truncate max-w-[120px]">{row.email}</span>}
                 </div>
               )
             },
@@ -660,7 +546,7 @@ const AgentsPage = ({ userRole }) => {
           onPageChange={setPage}
           onRowsPerPageChange={(val) => { setRowsPerPage(val); setPage(0); }}
         />
-      </Box>
+      </div>
 
       {modalMode === 'view' ? (
         <AgentDetailModal
@@ -701,25 +587,10 @@ const AgentsPage = ({ userRole }) => {
         onCancel={() => setConfirmDelete({ open: false, id: null, message: '' })}
       />
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      <Toast snackbar={snackbar} onClose={() => setSnackbar({ ...snackbar, open: false })} />
     </>
   );
 
 };
-
-
 
 export default AgentsPage;

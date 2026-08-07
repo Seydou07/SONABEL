@@ -37,7 +37,7 @@ const FormModal = ({
         onClick={onClose}
         variant="outline"
         disabled={loading}
-        className="font-bold uppercase tracking-wider text-[11px] rounded-xl"
+        className="font-medium text-sm rounded-lg"
       >
         Annuler
       </Button>
@@ -51,7 +51,7 @@ const FormModal = ({
           form="modal-form"
           variant="fleet"
           disabled={loading}
-          className="font-bold uppercase tracking-wider text-[11px] rounded-xl"
+          className="font-medium text-sm rounded-lg"
         >
           {loading ? 'Traitement...' : submitText}
           {!loading && <Save size={14} className="ml-2" />}
