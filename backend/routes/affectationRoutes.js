@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const affectationController = require('../controllers/affectationController');
-const { protect, admin, authorize, filterByService } = require('../middleware/authMiddleware');
+const { protect, admin, authorize, filterByProject, filterByUnite } = require('../middleware/authMiddleware');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -37,9 +37,9 @@ const upload = multer({
 
 router.use(protect);
 
-router.get('/', filterByService, affectationController.getAllAffectations);
+router.get('/', filterByProject, filterByUnite, affectationController.getAllAffectations);
 router.get('/pending-returns', affectationController.getPendingReturns);
-router.get('/:id', filterByService, affectationController.getAffectationById);
+router.get('/:id', filterByProject, affectationController.getAffectationById);
 
 router.post('/', authorize('admin', 'manager', 'user'), upload.single('pv_reception'), affectationController.createAffectation);
 router.post('/:id/checkin', authorize('admin', 'manager', 'user'), affectationController.checkinAffectation);

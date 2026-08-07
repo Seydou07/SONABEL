@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import FormModal from '../../components/Modals/FormModal';
 import ModernModal from '../../components/ModernModal';
-import { Tag, FileText } from 'lucide-react';
+import { cn } from '../../utils/cn';
+import { Tag } from 'lucide-react';
+import { labelClass, inputClass, Card, SectionTitle, textareaClass, DetailCard, FermerButton } from '../../components/form/FormFields';
 
 const TypeModal = ({ open, onClose, initialData, mode, onSave }) => {
   const [formData, setFormData] = useState({
@@ -52,75 +54,113 @@ const TypeModal = ({ open, onClose, initialData, mode, onSave }) => {
       <ModernModal
         open={open}
         onClose={onClose}
-        title="Détails du Type"
+        title="FICHE TYPE"
         icon={Tag}
-        maxWidth="lg"
+        maxWidth="4xl"
+        actions={<FermerButton onClick={onClose} />}
       >
         <div className="space-y-6">
-          <div className="p-6 bg-white rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-fleet">
-              <Tag size={24} />
-            </div>
-            <div>
-              <h3 className="text-lg font-black text-slate-900 uppercase tracking-wide italic">{formData.nom}</h3>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Catégorie de Matériel</p>
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-6 p-6">
+              <div className="w-24 h-24 rounded-2xl bg-fleet/10 border-2 border-fleet/20 flex items-center justify-center shrink-0">
+                <Tag size={36} className="text-fleet" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">Désignation de la Catégorie</p>
+                <h3 className="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight leading-tight">
+                  {formData.nom || '—'}
+                </h3>
+              </div>
             </div>
           </div>
 
-          <div className="p-6 bg-white rounded-[2rem] border border-slate-100 shadow-sm">
-            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-4 flex items-center gap-2">
-              <div className="w-1 h-3 bg-fleet rounded-full" /> Description
-            </h4>
-            <div className="flex gap-3">
-              <div className="w-9 h-9 rounded-lg bg-fleet/10 flex items-center justify-center flex-shrink-0">
-                <FileText className="w-4 h-4 text-fleet" />
-              </div>
-              <p className="text-sm font-medium text-slate-700 leading-relaxed italic">
-                {formData.description || "Aucune description fournie pour ce type de matériel."}
+          <DetailCard title="Description & Portée">
+            <div className="px-6 py-5">
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+                {formData.description || "Aucune description détaillée n'a été spécifiée pour cette catégorie."}
               </p>
             </div>
-          </div>
+          </DetailCard>
         </div>
       </ModernModal>
     );
   }
 
   return (
-    <FormModal
+    <ModernModal
       open={open}
       onClose={onClose}
-      title={mode === 'add' ? 'Ajouter un Type' : 'Modifier le Type'}
-      onSubmit={handleSubmit}
+      title="FICHE TYPE"
       icon={Tag}
-      maxWidth="lg"
+      maxWidth="4xl"
+      className="max-h-[96vh]"
+      actions={
+        <>
+          <button
+            onClick={onClose}
+            type="button"
+            className="h-10 px-8 text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600 transition-colors"
+          >
+            ANNULER
+          </button>
+          <button
+            onClick={handleSubmit}
+            type="button"
+            className="h-10 px-12 bg-fleet text-white rounded-xl text-[10px] font-bold uppercase tracking-wider shadow-xl shadow-fleet/20 hover:scale-[1.02] active:scale-95 transition-all"
+          >
+            ENREGISTRER
+          </button>
+        </>
+      }
     >
-      <div className="space-y-4">
-        <div>
-          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Libellé du Type *</label>
-          <input
-            type="text"
-            name="nom"
-            value={formData.nom}
-            onChange={handleChange}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20"
-            placeholder="Ex: ORDINATEUR, IMPRIMANTE, SCANNER"
-          />
-          {errors.nom && <p className="text-red-500 text-[10px] font-bold mt-1">{errors.nom}</p>}
-        </div>
-        <div>
-          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Description</label>
-          <textarea
-            name="description"
-            value={formData.description}
-            onChange={handleChange}
-            rows={4}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-sm font-bold resize-none focus:outline-none focus:ring-2 focus:ring-fleet/20"
-            placeholder="Description des équipements inclus dans ce type..."
-          />
+      <div className="p-2 space-y-5">
+        <div className="grid grid-cols-1 gap-6 items-start">
+          {/* ═══════════ 1. DÉFINITION ═══════════ */}
+          <Card>
+            <SectionTitle>Définition de la Catégorie</SectionTitle>
+            <div className="space-y-4">
+              <div className="group">
+                <label className={labelClass}>Libellé de la Catégorie *</label>
+                <div className="relative">
+                  <Tag className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-fleet transition-colors" size={16} />
+                  <input
+                    type="text"
+                    name="nom"
+                    value={formData.nom}
+                    onChange={handleChange}
+                    className={cn(inputClass(errors.nom), "pl-10")}
+                    placeholder="Ex: ORDINATEURS, MOBILIER..."
+                  />
+                  {errors.nom && (
+                    <p className="text-rose-500 text-[9px] font-bold mt-2 uppercase ml-1">{errors.nom}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          {/* ═══════════ 2. DESCRIPTION ═══════════ */}
+          <Card>
+            <SectionTitle>Description & Portée</SectionTitle>
+            <div className="space-y-4">
+              <div className="group">
+                <label className={labelClass}>Description de la catégorie</label>
+                <textarea
+                  name="description"
+                  value={formData.description}
+                  onChange={handleChange}
+                  rows={6}
+                  className={textareaClass}
+                  placeholder="Détails sur les types de matériels inclus..."
+                />
+              </div>
+            </div>
+          </Card>
         </div>
       </div>
-    </FormModal>
+    </ModernModal>
   );
 };
 
 export default TypeModal;
+

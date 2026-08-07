@@ -13,7 +13,8 @@ import {
   Monitor as ComputerIcon,
   FileText as AssignmentIcon,
   History as HistoryIcon,
-  ArrowRight as ArrowForwardIcon
+  ArrowRight as ArrowForwardIcon,
+  Filter
 } from 'lucide-react';
 
 import { DataTable } from '../../components';
@@ -21,6 +22,7 @@ import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 
 import historiqueService from '../../services/historiqueService';
+import api from '../../services/api';
 import HistoriqueDetailModal from './HistoriqueDetailModal';
 
 const HistoriquePage = () => {
@@ -31,6 +33,8 @@ const HistoriquePage = () => {
   const [typeFilter, setTypeFilter] = useState('tous');
   const [dateDebut, setDateDebut] = useState('');
   const [dateFin, setDateFin] = useState('');
+  const [unites, setUnites] = useState([]);
+  const [uniteFilter, setUniteFilter] = useState('ALL');
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -40,7 +44,8 @@ const HistoriquePage = () => {
   const loadHistorique = async () => {
     setLoading(true);
     try {
-      const data = await historiqueService.getAll();
+      const activeUnite = uniteFilter === 'ALL' ? null : uniteFilter;
+      const data = await historiqueService.getAll({ unite_id: activeUnite });
       const sortedData = data.sort((a, b) => new Date(b.date_mouvement) - new Date(a.date_mouvement));
       setHistorique(sortedData);
       setFilteredHistorique(sortedData);
@@ -53,9 +58,19 @@ const HistoriquePage = () => {
     }
   };
 
+  const loadUnites = async () => {
+    try {
+      const response = await api.get('/config/unites');
+      setUnites(response.data);
+    } catch (error) {
+      console.error('Erreur chargement unités:', error);
+    }
+  };
+
   useEffect(() => {
     loadHistorique();
-  }, []);
+    loadUnites();
+  }, [uniteFilter]);
 
   useEffect(() => {
     let filtered = historique;
@@ -148,19 +163,26 @@ const HistoriquePage = () => {
   };
 
   const buildDescription = (item) => {
-    const materiel = item.Materiel?.libelle || item.Materiel?.numero_serie || 'Matériel';
-    const ancien = item.ancienAgent ? `${item.ancienAgent.nom} ${item.ancienAgent.prenom || ''}`.trim() : null;
+    const materiel = item.Materiel?.libelle || item.Materiel?.numero_serie || 'Équipement';
     const nouveau = item.nouvelAgent ? `${item.nouvelAgent.nom} ${item.nouvelAgent.prenom || ''}`.trim() : null;
     
     switch (item.type_mouvement) {
-      case 'affectation': return nouveau ? `${materiel} affecté à ${nouveau}` : `Affectation de ${materiel}`;
-      case 'desaffectation': return `Check-in: ${materiel} retourné au Magasin`;
-      case 'transfert_projet': return `${materiel} transféré entre projets`;
-      case 'agent': return `Modification des informations de l'agent`;
-      case 'projet': return `Mise à jour des paramètres du projet`;
-      case 'localisation': return `Modification du magasin/localisation`;
-      case 'materiel': return `Mise à jour de la fiche matériel: ${materiel}`;
-      default: return item.commentaire || `Action sur ${item.type_mouvement || 'équipement'}`;
+      case 'affectation': 
+        return nouveau ? `AFFECTATION : ${materiel} attribué à ${nouveau}` : `Détachement de ${materiel} pour mise en service`;
+      case 'desaffectation': 
+        return `RESTITUTION : ${materiel} retourné au stock central`;
+      case 'transfert_projet': 
+        return `TRANSFERT : ${materiel} déplacé vers un nouveau projet`;
+      case 'agent': 
+        return `MISE À JOUR : Profil de l'agent ${nouveau || 'enregistré'}`;
+      case 'projet': 
+        return `SYSTÈME : Modification des paramètres projet`;
+      case 'localisation': 
+        return `LOGISTIQUE : Changement de site pour le matériel`;
+      case 'materiel': 
+        return `CONFIG : Mise à jour technique de ${materiel}`;
+      default: 
+        return item.commentaire || `OPÉRATION : Action enregistrée sur ${item.type_mouvement || 'le système'}`;
     }
   };
 
@@ -208,8 +230,8 @@ const HistoriquePage = () => {
         const date = new Date(row.date_mouvement);
         return (
           <div className="flex flex-col">
-            <span className="text-sm font-black text-slate-900 italic tracking-tighter">{date.toLocaleDateString('fr-FR')}</span>
-            <span className="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em]">{date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+            <span className="text-sm font-bold text-slate-900 italic tracking-tight">{date.toLocaleDateString('fr-FR')}</span>
+            <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">{date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
           </div>
         );
       }
@@ -223,7 +245,7 @@ const HistoriquePage = () => {
         return (
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-3 rounded-full" style={{ backgroundColor: color }} />
-            <span className="text-[10px] font-black uppercase tracking-widest leading-none px-2 py-1 rounded-md border" style={{ backgroundColor: `${color}10`, color: color, borderColor: `${color}30` }}>
+            <span className="text-[10px] font-bold uppercase tracking-wider leading-none px-2 py-1 rounded-md border" style={{ backgroundColor: `${color}10`, color: color, borderColor: `${color}30` }}>
               {getTypeLabel(row.type_mouvement)}
             </span>
           </div>
@@ -236,24 +258,10 @@ const HistoriquePage = () => {
       width: '400px',
       renderCell: ({ row }) => (
         <div className="flex flex-col py-1 overflow-hidden">
-          <span className="text-xs font-black text-slate-700 uppercase tracking-tighter italic leading-tight truncate max-w-[400px]">{buildDescription(row)}</span>
+          <span className="text-xs font-bold text-slate-700 uppercase tracking-tight italic leading-tight truncate max-w-[400px]">{buildDescription(row)}</span>
           {row.commentaire && <span className="text-[10px] font-bold text-slate-400 italic truncate max-w-[400px]">{row.commentaire}</span>}
         </div>
       )
-    },
-    {
-      field: 'Materiel',
-      headerName: 'Matériel Associé',
-      width: '250px',
-      renderCell: ({ row }) => row.Materiel ? (
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center text-fleet border border-slate-100 shadow-sm"><ComputerIcon size={16} /></div>
-          <div className="flex flex-col">
-            <span className="text-[11px] font-black text-slate-900 leading-none mb-1 italic">{row.Materiel.libelle}</span>
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest leading-none">{row.Materiel.numero_serie}</span>
-          </div>
-        </div>
-      ) : <span className="text-[10px] font-black text-slate-300 uppercase italic">N/A</span>
     }
   ];
 
@@ -269,7 +277,7 @@ const HistoriquePage = () => {
                 <select
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="h-11 px-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold text-xs focus:ring-2 focus:ring-fleet/20 outline-none shadow-sm"
+                className="h-11 px-3 rounded-xl bg-white border-2 border-slate-900 text-slate-900 font-bold text-xs focus:border-fleet outline-none shadow-sm"
                 >
                 <option value="tous">Tous les types</option>
                 <option value="agent">Agents</option>
@@ -277,8 +285,18 @@ const HistoriquePage = () => {
                 <option value="affectation">Affectations</option>
                 <option value="desaffectation">Retours</option>
                 </select>
-                <input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} className="h-11 px-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold text-xs focus:ring-2 focus:ring-fleet/20 outline-none shadow-sm" />
-                <input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} className="h-11 px-3 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold text-xs focus:ring-2 focus:ring-fleet/20 outline-none shadow-sm" />
+                <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+                  <Filter size={16} className="text-slate-400" />
+                  <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
+                    className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer">
+                    <option value="ALL">TOUTES LES UNITÉS</option>
+                    {unites.map(u => (
+                      <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
+                    ))}
+                  </select>
+                </div>
+                <input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} className="h-11 px-3 rounded-xl bg-white border-2 border-slate-900 text-slate-900 font-bold text-xs focus:border-fleet outline-none shadow-sm" />
+                <input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} className="h-11 px-3 rounded-xl bg-white border-2 border-slate-900 text-slate-900 font-bold text-xs focus:border-fleet outline-none shadow-sm" />
             </div>
           }
           primaryAction={{

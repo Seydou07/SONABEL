@@ -24,7 +24,8 @@ import {
   Download as DownloadIcon,
   Monitor as ComputerIcon,
   Filter,
-  ArrowUpRight
+  ArrowUpRight,
+  Warehouse as WarehouseIcon
 } from 'lucide-react';
 
 import ExcelJS from 'exceljs';
@@ -37,6 +38,7 @@ import materielService from '../../services/materielService';
 import agentService from '../../services/agentService';
 import { DataTable } from '../../components';
 import AffectationModal from '../affectations/AffectationModal';
+import api from '../../services/api';
 
 const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
   const variants = {
@@ -73,8 +75,9 @@ const MaterielsPage = ({ userRole }) => {
   const [agents, setAgents] = useState([]);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [searchTerm, setSearchTerm] = useState('');
-  const [serviceFilter, setServiceFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
+  const [unites, setUnites] = useState([]);
+  const [uniteFilter, setUniteFilter] = useState('ALL');
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -82,9 +85,9 @@ const MaterielsPage = ({ userRole }) => {
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const activeService = serviceFilter === 'ALL' ? null : serviceFilter;
+      const activeUnite = uniteFilter === 'ALL' ? null : uniteFilter;
       const [materielsData, typesData, etatsData, localisationsData, marquesData, projetsData, agentsData] = await Promise.all([
-        materielService.getAll(activeService),
+        materielService.getAll({ unite_id: activeUnite }),
         materielService.getTypes(),
         materielService.getEtats(),
         materielService.getLocalisations(),
@@ -108,9 +111,19 @@ const MaterielsPage = ({ userRole }) => {
     }
   };
 
+  const loadUnites = async () => {
+    try {
+      const response = await api.get('/config/unites');
+      setUnites(response.data);
+    } catch (error) {
+      console.error('Erreur chargement unités:', error);
+    }
+  };
+
   useEffect(() => {
     loadAllData();
-  }, [serviceFilter]);
+    loadUnites();
+  }, [uniteFilter]);
 
   useEffect(() => {
     if (searchTerm.trim() === '') {
@@ -189,7 +202,6 @@ const MaterielsPage = ({ userRole }) => {
         { header: 'MARQUE', key: 'marque', width: 15 },
         { header: 'ÉTAT', key: 'etat', width: 15 },
         { header: 'LOCALISATION', key: 'loc', width: 20 },
-        { header: 'SERVICE', key: 'service', width: 15 },
         { header: 'VALEUR (FCFA)', key: 'valeur', width: 15 },
         { header: 'DATE ACQUISITION', key: 'date_acq', width: 18 },
         { header: 'STATUT', key: 'statut', width: 15 },
@@ -220,7 +232,6 @@ const MaterielsPage = ({ userRole }) => {
           marque: m.Marque?.nom || '—',
           etat: m.EtatMateriel?.libelle || '—',
           loc: m.Localisation?.nom || '—',
-          service: m.service || 'Magasin',
           valeur: m.valeur ? `${parseFloat(m.valeur).toLocaleString('fr-FR')} FCFA` : '—',
           date_acq: m.date_acquisition ? new Date(m.date_acquisition).toLocaleDateString('fr-FR') : '—',
           statut: activeAff ? 'Affecté' : 'Disponible',
@@ -357,14 +368,6 @@ const MaterielsPage = ({ userRole }) => {
       }
     },
     {
-      field: 'service',
-      headerName: 'Service',
-      flex: 1,
-      minWidth: 120,
-      sortable: false,
-      disableColumnMenu: true
-    },
-    {
       field: 'statut_affectation',
       headerName: 'Statut',
       width: 100,
@@ -424,7 +427,7 @@ const MaterielsPage = ({ userRole }) => {
       <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh', width: '100%', overflow: 'auto' }}>
         <DataTable
           containerClassName="force-scrollbar"
-          minWidth="1300px"
+          minWidth="800px"
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
           searchPlaceholder="Rechercher un matériel (nom, série...)"
@@ -437,24 +440,24 @@ const MaterielsPage = ({ userRole }) => {
             onClick: handleExport
           }}
           filters={userRole === 'admin' && (
-            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 px-3 h-11 shadow-sm">
-              <Filter size={16} className="text-slate-400" />
-              <select
-                value={serviceFilter}
-                onChange={(e) => setServiceFilter(e.target.value)}
-                className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
-              >
-                <option value="ALL">TOUS LES SERVICES</option>
-                <option value="SONABEL">SONABEL</option>
-                <option value="PEDCEL">PEDCEL</option>
-              </select>
-            </div>
+            <>
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+                <Filter size={16} className="text-slate-400" />
+                <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
+                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
+                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  {unites.map(u => (
+                    <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
+                  ))}
+                </select>
+              </div>
+            </>
           )}
           columns={[
             {
               field: 'libelle',
               headerName: 'Matériel',
-              width: '150px',
+              width: '120px',
               renderCell: ({ row }) => (
                 <span className="font-bold text-slate-900 dark:text-white">
                   {row.libelle}
@@ -464,9 +467,9 @@ const MaterielsPage = ({ userRole }) => {
             {
               field: 'numero_serie',
               headerName: 'N° Série',
-              width: '110px',
+              width: '100px',
               renderCell: ({ row }) => (
-                <span className="text-[11px] font-black text-slate-500 bg-slate-100 dark:bg-slate-800/50 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                <span className="text-[11px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-800/50 px-2 py-0.5 rounded-md uppercase tracking-wider">
                   {row.numero_serie || '—'}
                 </span>
               )
@@ -474,7 +477,7 @@ const MaterielsPage = ({ userRole }) => {
             {
               field: 'type',
               headerName: 'Type',
-              width: '90px',
+              width: '80px',
               renderCell: ({ row }) => {
                 const includedType = row?.TypeMateriel?.nom;
                 if (includedType) return <span className="text-slate-600 dark:text-slate-300 font-bold uppercase text-[10px] tracking-widest">{includedType}</span>;
@@ -485,7 +488,7 @@ const MaterielsPage = ({ userRole }) => {
             {
               field: 'marque',
               headerName: 'Marque',
-              width: '100px',
+              width: '80px',
               renderCell: ({ row }) => (
                 <span className="text-slate-600 dark:text-slate-300 font-medium">
                   {row.Marque?.nom || '—'}
@@ -495,7 +498,7 @@ const MaterielsPage = ({ userRole }) => {
             {
               field: 'agent',
               headerName: 'Agent',
-              width: '150px',
+              width: '120px',
               renderCell: ({ row }) => {
                 const activeAff = row.Affectations?.[0];
                 if (!activeAff || !activeAff.Agent) {
@@ -506,7 +509,7 @@ const MaterielsPage = ({ userRole }) => {
                     <span className="text-slate-900 dark:text-white font-bold">
                       {activeAff.Agent.nom} {activeAff.Agent.prenom}
                     </span>
-                    <span className="text-[10px] text-fleet font-black uppercase tracking-wider">
+                    <span className="text-[10px] text-fleet font-bold uppercase tracking-wider">
                       {activeAff.Agent.matricule}
                     </span>
                   </div>
@@ -516,7 +519,7 @@ const MaterielsPage = ({ userRole }) => {
             {
               field: 'projet',
               headerName: 'Projet',
-              width: '150px',
+              width: '110px',
               renderCell: ({ row }) => {
                 const activeAff = row.Affectations?.[0];
                 const projet = activeAff?.projet || row.projet;
@@ -531,27 +534,17 @@ const MaterielsPage = ({ userRole }) => {
               }
             },
             {
-              field: 'service',
-              headerName: 'Service',
-              width: '90px',
-              renderCell: ({ row }) => (
-                <span className="text-slate-500 dark:text-slate-400 font-medium text-xs">
-                  {row.service || 'Magasin'}
-                </span>
-              )
-            },
-            {
               field: 'status',
               headerName: 'Statut',
-              width: '80px',
+              width: '70px',
               renderCell: ({ row }) => {
                 const isAffecte = row.Affectations?.length > 0 || row.affectations?.length > 0;
                 return isAffecte ? (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-tighter bg-rose-50 text-rose-600 border border-rose-100">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-tighter bg-rose-50 text-rose-600 border border-rose-100">
                     Affecté
                   </span>
                 ) : (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-tighter bg-emerald-50 text-emerald-600 border border-emerald-100">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-tighter bg-emerald-50 text-emerald-600 border border-emerald-100">
                     Disponible
                   </span>
                 );
@@ -623,6 +616,7 @@ const MaterielsPage = ({ userRole }) => {
           localisations={localisations}
           marques={marques}
           projets={projets}
+          unites={unites}
         />
       )}
 

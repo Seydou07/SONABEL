@@ -36,6 +36,7 @@ import ProjetModal from './ProjetModal';
 import ProjetDetailModal from './ProjetDetailModal';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import AffectationModal from '../affectations/AffectationModal';
+import api from '../../services/api';
 
 const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
   const variants = {
@@ -69,8 +70,9 @@ const ProjetsPage = ({ userRole }) => {
   const [etats, setEtats] = useState([]);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [searchTerm, setSearchTerm] = useState('');
-  const [serviceFilter, setServiceFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
+  const [unites, setUnites] = useState([]);
+  const [uniteFilter, setUniteFilter] = useState('ALL');
 
   // Pagination
   const [page, setPage] = useState(0);
@@ -79,9 +81,9 @@ const ProjetsPage = ({ userRole }) => {
   const loadProjets = async () => {
     setLoading(true);
     try {
-      const activeService = serviceFilter === 'ALL' ? null : serviceFilter;
+      const activeUnite = uniteFilter === 'ALL' ? null : uniteFilter;
       const [data, agentsData, materielsData, etatsData] = await Promise.all([
-        projetService.getAll(activeService),
+        projetService.getAll({ unite_id: activeUnite }),
         agentService.getAll(),
         materielService.getAll(),
         materielService.getEtats()
@@ -122,22 +124,33 @@ const ProjetsPage = ({ userRole }) => {
     }
   };
 
-  useEffect(() => {
-    loadProjets();
-  }, [serviceFilter]);
+  const loadUnites = async () => {
+    try {
+      const response = await api.get('/config/unites');
+      setUnites(response.data);
+    } catch (error) {
+      console.error('Erreur chargement unités:', error);
+    }
+  };
 
   useEffect(() => {
-    if (searchTerm.trim() === '') {
-      setFilteredProjets(projets);
-    } else {
-      const filtered = projets.filter(projet =>
+    loadProjets();
+    loadUnites();
+  }, [uniteFilter]);
+
+  useEffect(() => {
+    let result = projets;
+    
+    // Filter by search term
+    if (searchTerm.trim() !== '') {
+      result = result.filter(projet =>
         projet.nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        projet.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        projet.statut?.toLowerCase().includes(searchTerm.toLowerCase())
+        projet.description?.toLowerCase().includes(searchTerm.toLowerCase())
       );
-      setFilteredProjets(filtered);
-      setPage(0);
     }
+    
+    setFilteredProjets(result);
+    setPage(0);
   }, [searchTerm, projets]);
 
   const showSnackbar = (message, severity = 'success') => {
@@ -225,7 +238,6 @@ const ProjetsPage = ({ userRole }) => {
 
       worksheet.columns = [
         { header: 'NOM DU PROJET', key: 'nom', width: 30 },
-        { header: 'SERVICE', key: 'service', width: 20 },
         { header: 'STATUT', key: 'statut', width: 15 },
         { header: 'DATE DÉBUT', key: 'debut', width: 15 },
         { header: 'DATE FIN', key: 'fin', width: 15 },
@@ -252,7 +264,6 @@ const ProjetsPage = ({ userRole }) => {
 
         const row = worksheet.addRow({
           nom: projet.nom || '—',
-          service: projet.service || '—',
           statut: getStatutLabel(projet.statut),
           debut: projet.date_debut ? new Date(projet.date_debut).toLocaleDateString('fr-FR') : '—',
           fin: projet.date_fin ? new Date(projet.date_fin).toLocaleDateString('fr-FR') : '—',
@@ -390,14 +401,6 @@ const ProjetsPage = ({ userRole }) => {
       }
     },
     {
-      field: 'service',
-      headerName: 'Service',
-      flex: 1,
-      minWidth: 120,
-      sortable: false,
-      disableColumnMenu: true
-    },
-    {
       field: 'actions',
       headerName: 'Actions',
       flex: 0.8,
@@ -447,20 +450,20 @@ const ProjetsPage = ({ userRole }) => {
             label: "Export Excel",
             onClick: handleExport
           }}
-          filters={userRole === 'admin' && (
-            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 px-3 h-11 shadow-sm">
-              <Filter size={16} className="text-slate-400" />
-              <select
-                value={serviceFilter}
-                onChange={(e) => setServiceFilter(e.target.value)}
-                className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
-              >
-                <option value="ALL">TOUS LES SERVICES</option>
-                <option value="SONABEL">SONABEL</option>
-                <option value="PEDCEL">PEDCEL</option>
-              </select>
+          filters={
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+                <Filter size={16} className="text-slate-400" />
+                <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
+                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
+                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  {unites.map(u => (
+                    <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
+                  ))}
+                </select>
+              </div>
             </div>
-          )}
+          }
           columns={[
             {
               field: 'projet',
@@ -469,16 +472,6 @@ const ProjetsPage = ({ userRole }) => {
               renderCell: ({ row }) => (
                 <span className="font-bold text-slate-900 dark:text-white">
                   {row.nom || '—'}
-                </span>
-              )
-            },
-            {
-              field: 'service',
-              headerName: 'Service',
-              width: '90px',
-              renderCell: ({ row }) => (
-                <span className="text-slate-500 dark:text-slate-400 font-medium">
-                  {row.service || '—'}
                 </span>
               )
             },
@@ -496,7 +489,7 @@ const ProjetsPage = ({ userRole }) => {
                         <span className="font-bold text-slate-900 dark:text-white uppercase text-[11px]">
                           {a.nom} {a.prenom}
                         </span>
-                        <span className="text-[9px] text-fleet font-black uppercase tracking-widest">
+                        <span className="text-[9px] text-fleet font-bold uppercase tracking-wider">
                           {a.matricule || '—'}
                         </span>
                       </div>
@@ -530,7 +523,7 @@ const ProjetsPage = ({ userRole }) => {
                 const color = getStatutColor(row.statut);
                 return (
                   <span 
-                    className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest leading-none"
+                    className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider leading-none"
                     style={{ backgroundColor: `${color}15`, color: color }}
                   >
                     {getStatutLabel(row.statut)}
@@ -549,7 +542,7 @@ const ProjetsPage = ({ userRole }) => {
                   <div className="flex flex-col">
                     <span className="font-bold text-slate-900 dark:text-white">
                       {parseFloat(budgetValue).toLocaleString('fr-FR')} 
-                      <span className="text-[10px] text-slate-400 font-black ml-1">FCFA</span>
+                      <span className="text-[10px] text-slate-400 font-bold ml-1">FCFA</span>
                     </span>
                   </div>
                 );
@@ -608,6 +601,7 @@ const ProjetsPage = ({ userRole }) => {
           open={modalOpen}
           onClose={handleCloseModal}
           projet={selectedProjet}
+          unites={unites}
         />
       ) : (
         <ProjetModal
@@ -616,6 +610,7 @@ const ProjetsPage = ({ userRole }) => {
           mode={modalMode}
           initialData={selectedProjet}
           onSave={handleSubmit}
+          unites={unites}
         />
       )}
 

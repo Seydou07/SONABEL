@@ -4,10 +4,10 @@ const { Op: SeqOp } = require('sequelize');
 
 exports.getAll = async (req, res) => {
   try {
-    const whereClause = req.serviceFilter || {};
-    const { service } = req.query;
-    if (service && service !== 'ALL' && !req.serviceFilter) {
-      whereClause.service = service;
+    const whereClause = {};
+    const uniteId = req.query.unite_id || (req.uniteFilter ? req.uniteFilter.unite_id : null);
+    if (uniteId && uniteId !== 'ALL' && uniteId !== 'null' && uniteId !== 'undefined') {
+      whereClause.unite_id = uniteId;
     }
     const localisations = await Localisation.findAll({
       where: Object.keys(whereClause).length > 0 ? whereClause : undefined,
@@ -33,10 +33,10 @@ exports.getById = async (req, res) => {
 
 exports.create = async (req, res) => {
   try {
-    const { nom, adresse, ville, pays, description, service } = req.body;
+    const { nom, adresse, ville, pays, description, unite_id } = req.body;
     if (!nom) return res.status(400).json({ message: 'Le nom est requis' });
 
-    const localisation = await Localisation.create({ nom, adresse, ville, pays, description, service: service || null });
+    const localisation = await Localisation.create({ nom, adresse, ville, pays, description, unite_id });
     res.status(201).json({ message: 'Localisation créée avec succès', localisation });
   } catch (error) {
     console.error('Erreur création localisation:', error);
@@ -54,8 +54,7 @@ exports.update = async (req, res) => {
       nom: localisation.nom,
       adresse: localisation.adresse,
       ville: localisation.ville,
-      pays: localisation.pays,
-      service: localisation.service
+      pays: localisation.pays
     };
 
     await localisation.update(req.body);

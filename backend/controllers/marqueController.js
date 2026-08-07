@@ -24,10 +24,10 @@ exports.getById = async (req, res) => {
 
 exports.create = async (req, res) => {
   try {
-    const { nom } = req.body;
+    const { nom, type, description } = req.body;
     if (!nom) return res.status(400).json({ message: 'Le nom est requis' });
 
-    const marque = await Marque.create({ nom });
+    const marque = await Marque.create({ nom, type, description });
     res.status(201).json({ message: 'Marque créée avec succès', marque });
   } catch (error) {
     console.error('Erreur création marque:', error);
@@ -40,10 +40,10 @@ exports.update = async (req, res) => {
     const marque = await Marque.findByPk(req.params.id);
     if (!marque) return res.status(404).json({ message: 'Marque non trouvée' });
 
-    const { nom } = req.body;
+    const { nom, type, description } = req.body;
     if (!nom) return res.status(400).json({ message: 'Le nom est requis' });
 
-    await marque.update({ nom });
+    await marque.update({ nom, type, description });
     res.json({ message: 'Marque modifiée avec succès', marque });
   } catch (error) {
     console.error('Erreur modification marque:', error);

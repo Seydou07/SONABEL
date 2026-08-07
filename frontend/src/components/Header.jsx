@@ -31,7 +31,7 @@ const Header = ({ pageTitle, onSidebarToggle, onLogout, collapsed }) => {
           <div className="w-8 h-8 rounded-lg bg-white/10 text-white border border-white/20 flex items-center justify-center">
             <Layout className="w-4 h-4" />
           </div>
-          <h1 className="text-sm font-black text-white uppercase tracking-tight">
+          <h1 className="text-sm font-bold text-white uppercase tracking-tight">
             {pageTitle || 'Tableau de bord'}
           </h1>
         </div>
@@ -56,7 +56,7 @@ const Header = ({ pageTitle, onSidebarToggle, onLogout, collapsed }) => {
             </div>
             <div className="hidden md:flex flex-col items-start leading-none text-left gap-1">
               <span className="text-xs font-bold text-white uppercase tracking-tight">{user.username}</span>
-              <span className="text-[10px] text-white/70 font-black uppercase tracking-widest leading-none">{user.role || 'Utilisateur'}</span>
+              <span className="text-[10px] text-white/70 font-bold uppercase tracking-wider leading-none">{user.role || 'Utilisateur'}</span>
             </div>
             <ChevronDown className={cn(
               "w-4 h-4 text-white/50 transition-transform",

@@ -12,6 +12,14 @@ const Marque = sequelize.define('Marque', {
     type: DataTypes.STRING(100),
     allowNull: false,
     unique: true
+  },
+  type: {
+    type: DataTypes.STRING(100),
+    allowNull: true
+  },
+  description: {
+    type: DataTypes.TEXT,
+    allowNull: true
   }
 }, {
   tableName: 'marques',

@@ -36,11 +36,11 @@ const ModernModal = ({
   return (
     <Dialog.Root open={open} onOpenChange={(val) => !val && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-slate-950/20 backdrop-blur-sm z-[99999]" />
+        <Dialog.Overlay className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[99999]" />
         <Dialog.Content 
           className={cn(
-            "fixed top-1/2 left-[calc(50%+144px)] transform -translate-x-1/2 -translate-y-1/2",
-            "w-[90%] md:w-full bg-white dark:bg-slate-950 rounded-[2.5rem] shadow-2xl overflow-hidden z-[100000] flex flex-col max-h-[90vh] border border-slate-100 dark:border-slate-800",
+            "fixed top-1/2 left-[calc((100vw+var(--sidebar-width,0px))/2)] transform -translate-x-1/2 -translate-y-1/2",
+            "max-h-[90vh] w-[95vw] lg:w-full bg-white dark:bg-slate-950 rounded-2xl shadow-xl overflow-hidden z-[100000] flex flex-col border-none outline-none",
             maxWidthClass,
             className
           )}
@@ -52,15 +52,18 @@ const ModernModal = ({
                 <Icon size={24} className="text-white" />
               </div>
               <div>
-                <Dialog.Title className="text-[11px] font-black uppercase tracking-[0.25em]">
+                <Dialog.Title className="text-sm font-bold uppercase tracking-wider">
                   {title}
                 </Dialog.Title>
+                <Dialog.Description className="sr-only">
+                  {title} details and actions
+                </Dialog.Description>
               </div>
             </div>
             
             <div className="flex items-center gap-3">
               {status && (
-                <Badge variant={statusVariant} className="bg-white/10 text-white border-white/20 font-black uppercase text-[10px]">
+                <Badge variant={statusVariant} className="bg-white/10 text-white border-white/20 font-bold uppercase text-[10px]">
                   {status}
                 </Badge>
               )}
@@ -81,12 +84,12 @@ const ModernModal = ({
           </div>
 
           {/* Footer / Actions */}
-          <div className="h-16 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end px-8 shrink-0 bg-white dark:bg-slate-950 gap-3 rounded-b-[2.5rem]">
+          <div className="h-16 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end px-8 shrink-0 bg-white dark:bg-slate-950 gap-3 rounded-b-[2rem]">
             {actions ? actions : (
               <Button 
                 onClick={onClose} 
                 variant="outline"
-                className="font-black uppercase tracking-widest text-[10px] rounded-xl hover:bg-slate-50"
+                className="font-bold uppercase tracking-wider text-[11px] rounded-xl hover:bg-slate-50"
               >
                 Fermer
               </Button>

@@ -58,14 +58,14 @@ const Materiel = sequelize.define('Materiel', {
       key: 'id'
     }
   },
+  unite_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   description: {
     type: DataTypes.TEXT,
     allowNull: true
   },
-  service: {
-    type: DataTypes.STRING(100),
-    allowNull: true
-  }
 }, {
   tableName: 'materiels',
   timestamps: true,

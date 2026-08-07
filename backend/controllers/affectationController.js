@@ -7,19 +7,38 @@ const fs = require('fs');
 // ─── GET ALL ─────────────────────────────────────────────
 exports.getAllAffectations = async (req, res) => {
   try {
+    const where = {};
+    const { projet_id, localisation_id, unite_id } = req.query;
+
+    if (projet_id && projet_id !== 'ALL') {
+      where.projet_id = projet_id;
+    } else if (req.projectFilter && req.projectFilter.projet_id) {
+      where.projet_id = req.projectFilter.projet_id;
+    }
+
+    const uniteFilterId = unite_id || (req.uniteFilter ? req.uniteFilter.unite_id : null);
+    if (uniteFilterId && uniteFilterId !== 'ALL' && uniteFilterId !== 'null' && uniteFilterId !== 'undefined') {
+      where.unite_id = uniteFilterId;
+    }
+
+    if (localisation_id && localisation_id !== 'ALL') {
+      // Pour les affectations, on filtre souvent par le magasin d'origine du matériel
+      // Mais dans ce schéma, c'est le Materiel qui a la localisation_id
+    }
+
     const affectations = await Affectation.findAll({
+      where: where,
       include: [
         { 
           model: Materiel, 
+          where: (localisation_id && localisation_id !== 'ALL') ? { localisation_id: localisation_id } : undefined,
           include: [
             { model: TypeMateriel },
             { model: Marque }
           ]
         },
         {
-          model: Agent,
-          where: req.serviceFilter || {},
-          required: req.serviceFilter ? true : false
+          model: Agent
         },
         { model: Projet, as: 'projet', required: false },
         { model: EtatMateriel, as: 'etatSortie', attributes: ['id', 'libelle', 'couleur'], required: false },
@@ -29,10 +48,11 @@ exports.getAllAffectations = async (req, res) => {
       order: [['createdAt', 'DESC']]
     });
 
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
     const cleaned = affectations.map(aff => {
       const plain = aff.get({ plain: true });
       if (plain.pvReception?.length > 0) {
-        plain.pv_reception_url = `http://localhost:3001/uploads/pv_reception/${plain.pvReception[0].nom_fichier}`;
+        plain.pv_reception_url = `${baseUrl}/uploads/pv_reception/${plain.pvReception[0].nom_fichier}`;
       }
       delete plain.pvReception;
       return plain;
@@ -74,7 +94,7 @@ exports.getAffectationById = async (req, res) => {
 // ─── CREATE (CHECK-OUT) ──────────────────────────────────
 exports.createAffectation = async (req, res) => {
   try {
-    const { materiel_id, agent_id, projet_id, date_affectation, date_retour, commentaire, etat_sortie } = req.body;
+    const { materiel_id, agent_id, projet_id, date_affectation, date_retour, commentaire, etat_sortie, unite_id } = req.body;
 
     // Si materiel_id est présent, vérifier qu'il existe et qu'il n'est pas déjà affecté
     let finalEtatSortieId = etat_sortie;
@@ -124,6 +144,7 @@ exports.createAffectation = async (req, res) => {
       etat_sortie: finalEtatSortieId, 
       commentaire: commentaire || '',
       statut: 'en_cours',
+      unite_id: unite_id || null,
       created_by: req.user?.username || 'system'
     });
 
@@ -136,7 +157,6 @@ exports.createAffectation = async (req, res) => {
     }
 
     // Upload PV si présent
-    let pvUrl = null;
     if (req.file) {
       await PvReceptionAffectation.create({
         affectation_id: affectation.id,
@@ -145,7 +165,6 @@ exports.createAffectation = async (req, res) => {
         taille_fichier: req.file.size,
         type_mime: req.file.mimetype
       });
-      pvUrl = `http://localhost:3001/uploads/pv_reception/${req.file.filename}`;
     }
 
     // Historique
@@ -196,7 +215,7 @@ exports.checkinAffectation = async (req, res) => {
     const affectation = await Affectation.findByPk(req.params.id, {
       include: [
         { model: Materiel },
-        { model: Agent, attributes: ['id', 'nom', 'prenom', 'service'] },
+        { model: Agent, attributes: ['id', 'nom', 'prenom'] },
         { model: Projet, as: 'projet', attributes: ['id', 'nom', 'date_debut', 'date_fin'], required: false }
       ]
     });

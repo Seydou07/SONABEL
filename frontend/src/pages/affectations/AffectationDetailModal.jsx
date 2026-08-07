@@ -1,28 +1,20 @@
 import React, { useState } from 'react';
 import ModernModal from '../../components/ModernModal';
-import { 
-  User, Monitor, Calendar, ClipboardList, 
-  ArrowDownLeft, Clock, History, AlertCircle,
-  ShieldCheck, CheckCircle2, MessageSquare,
-  Computer, Tag, Briefcase
+import {
+  User,
+  Monitor,
+  ClipboardList,
+  ArrowDownLeft,
+  ShieldCheck,
+  Briefcase,
+  Info,
+  ArrowRightLeft,
+  Fingerprint,
+  CheckCircle
 } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
 import { cn } from '../../utils/cn';
-
-const DetailItem = ({ icon: Icon, label, value, colorClass = "text-slate-900" }) => (
-  <div className="flex justify-between items-center py-2 border-b border-slate-50 last:border-0 hover:bg-slate-50/50 px-2 rounded-xl transition-colors group">
-    <div className="flex items-center gap-3">
-      <div className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center text-slate-400 group-hover:text-fleet transition-colors">
-        {Icon && <Icon size={14} />}
-      </div>
-      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{label}</span>
-    </div>
-    <span className={cn("text-sm font-bold italic uppercase truncate max-w-[60%]", colorClass)}>
-      {value || '—'}
-    </span>
-  </div>
-);
+import { DetailCard, Row, FermerButton, SearchableSelect, inputClass } from '../../components/form/FormFields';
 
 const AffectationDetailModal = ({ open, onClose, affectation, onCheckin, etats }) => {
   const [showCheckinForm, setShowCheckinForm] = useState(false);
@@ -33,8 +25,7 @@ const AffectationDetailModal = ({ open, onClose, affectation, onCheckin, etats }
 
   if (!affectation) return null;
 
-  const isEnCours = affectation.statut === 'en_cours';
-  const isTermine = affectation.statut === 'termine';
+  const isEnCours = affectation.statut === 'en_cours' || affectation.statut === 'EN COURS';
   const isOverdue = isEnCours && affectation.date_retour && new Date(affectation.date_retour) < new Date();
 
   const handleCheckinSubmit = (e) => {
@@ -45,247 +36,149 @@ const AffectationDetailModal = ({ open, onClose, affectation, onCheckin, etats }
     }
   };
 
+  const statutBadge = isEnCours
+    ? (isOverdue
+      ? "bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/20"
+      : "bg-fleet/10 text-fleet border border-fleet/20")
+    : "bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700";
+
+  const agentName = affectation.Agent ? `${affectation.Agent.nom} ${affectation.Agent.prenom}` : '—';
+
   return (
     <ModernModal
       open={open}
       onClose={onClose}
-      title="Détails de l'Affectation"
-      maxWidth="3xl"
+      title="FICHE AFFECTATION"
+      maxWidth="4xl"
       icon={ClipboardList}
-      status={isEnCours ? (isOverdue ? "EN RETARD" : "EN COURS") : "TERMINÉ"}
-      statusVariant={isEnCours ? (isOverdue ? "destructive" : "fleet") : "secondary"}
+      actions={<FermerButton onClick={onClose} />}
     >
       <div className="space-y-6">
-        {/* Main Content Sections - Stacked full width for Tables */}
-        <div>
-          {/* Agent Section */}
-          <div className="p-6 bg-white dark:bg-slate-900/40 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm relative overflow-hidden group">
-            <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:scale-110 transition-transform duration-500">
-              <User size={80} />
+        {/* ═══════════ 1. IDENTITÉ DU MOUVEMENT ═══════════ */}
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 overflow-hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-6 p-6">
+            <div className="w-24 h-24 rounded-2xl bg-fleet/10 border-2 border-fleet/20 flex items-center justify-center shrink-0">
+              <ArrowRightLeft size={36} className="text-fleet" />
             </div>
-            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-fleet mb-4 border-b border-fleet/5 pb-2 flex items-center gap-2">
-              <User size={14} /> Agent Responsable
-            </h3>
-            <div className="space-y-1">
-              <DetailItem label="Nom Complet" value={affectation.Agent ? `${affectation.Agent.nom} ${affectation.Agent.prenom}` : 'Inconnu'} icon={User} />
-              <DetailItem label="Matricule" value={affectation.Agent?.matricule} icon={ShieldCheck} />
-              <DetailItem label="Service" value={affectation.Agent?.service || '—'} icon={History} />
-            </div>
-          </div>
-
-          {/* Équipement Section - TABLE Layout */}
-          <div className="bg-white dark:bg-slate-900/40 rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm transition-all duration-300 hover:shadow-md group relative overflow-hidden">
-            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-fleet mb-4 border-b border-fleet/5 pb-2 flex items-center gap-2">
-              <Monitor size={14} /> Équipement Affecté
-            </h3>
-            <div className="overflow-x-auto mt-2">
-              <table className="w-full border-separate border-spacing-y-2">
-                <thead>
-                  <tr className="text-[8px] font-black uppercase tracking-[0.25em] text-slate-300 text-left px-4">
-                    <th className="pb-2 font-black pl-4">Type</th>
-                    <th className="pb-2 font-black">Marque</th>
-                    <th className="pb-2 font-black">Libellé / Modèle</th>
-                    <th className="pb-2 font-black">N° Série</th>
-                    <th className="pb-2 font-black">Date Sortie</th>
-                    <th className="pb-2 font-black">Retour Prévu</th>
-                    <th className="pb-2 font-black text-right pr-4">État</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="group bg-slate-50/50 dark:bg-white/5 transition-all duration-200">
-                    <td className="py-3 pl-4 rounded-l-2xl border-y border-l border-transparent">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-lg bg-fleet/5 flex items-center justify-center text-fleet">
-                          <Computer size={12} strokeWidth={2.5} />
-                        </div>
-                        <span className="text-[10px] font-black text-slate-700 dark:text-slate-300 uppercase italic">
-                          {affectation.Materiel?.TypeMateriel?.nom || affectation.materiel?.TypeMateriel?.nom || affectation.Materiel?.type_materiel?.nom || '—'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 border-y border-transparent">
-                      <div className="flex items-center gap-1.5">
-                        <Tag size={10} className="text-slate-300" />
-                        <span className="text-[10px] font-black text-slate-900 dark:text-white uppercase">
-                          {affectation.Materiel?.Marque?.nom || affectation.materiel?.Marque?.nom || affectation.Materiel?.marque?.nom || '—'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 border-y border-transparent">
-                      <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase">
-                        {(affectation.Materiel?.libelle || affectation.materiel?.libelle) || '—'}
-                      </span>
-                    </td>
-                    <td className="py-3 border-y border-transparent">
-                      <span className="text-[10px] font-black text-fleet tracking-tighter">
-                        {(affectation.Materiel?.numero_serie || affectation.materiel?.numero_serie) || '—'}
-                      </span>
-                    </td>
-                    <td className="py-3 border-y border-transparent">
-                      <span className="text-[10px] font-bold text-slate-400">
-                        {affectation.date_affectation ? new Date(affectation.date_affectation).toLocaleDateString('fr-FR') : '—'}
-                      </span>
-                    </td>
-                    <td className="py-3 border-y border-transparent">
-                      <span className={cn(
-                        "text-[10px] font-bold",
-                        isOverdue ? "text-rose-500" : "text-slate-500"
-                      )}>
-                        {affectation.date_retour ? new Date(affectation.date_retour).toLocaleDateString('fr-FR') : 'Indéfini'}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-4 rounded-r-2xl border-y border-r border-transparent text-right">
-                      <div className="inline-flex items-center gap-2 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                        <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        <span className="text-[8px] font-black text-emerald-600 uppercase">
-                          {affectation.etatSortie?.libelle || 'OK'}
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Projet Section - TABLE Layout */}
-          <div className="bg-white dark:bg-slate-900/40 rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm transition-all duration-300 hover:shadow-md group relative overflow-hidden">
-            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-fleet mb-4 border-b border-fleet/5 pb-2 flex items-center gap-2">
-              <Briefcase size={14} /> Projet
-            </h3>
-            <div className="overflow-x-auto mt-2">
-              <table className="w-full border-separate border-spacing-y-2">
-                <thead>
-                  <tr className="text-[8px] font-black uppercase tracking-[0.25em] text-slate-300 text-left px-4">
-                    <th className="pb-2 font-black pl-4">Nom du Projet</th>
-                    <th className="pb-2 font-black">Date Début</th>
-                    <th className="pb-2 font-black">Date Fin Prévue</th>
-                    <th className="pb-2 font-black text-right pr-4">Statut</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="group bg-slate-50/50 dark:bg-white/5 transition-all duration-200">
-                    <td className="py-3 pl-4 rounded-l-2xl border-y border-l border-transparent">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-lg bg-fleet/5 flex items-center justify-center text-fleet">
-                          <Briefcase size={12} strokeWidth={2.5} />
-                        </div>
-                        <span className="text-[10px] font-black text-slate-900 dark:text-white uppercase italic">
-                          {(affectation.projet?.nom || affectation.Projet?.nom) || 'Hors Projet'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 border-y border-transparent">
-                      <span className="text-[10px] font-bold text-slate-400">
-                        {(affectation.projet?.date_debut || affectation.Projet?.date_debut) ? new Date(affectation.projet?.date_debut || affectation.Projet?.date_debut).toLocaleDateString('fr-FR') : '—'}
-                      </span>
-                    </td>
-                    <td className="py-3 border-y border-transparent">
-                      <span className="text-[10px] font-bold text-slate-400">
-                        {(affectation.projet?.date_fin || affectation.Projet?.date_fin) ? new Date(affectation.projet?.date_fin || affectation.Projet?.date_fin).toLocaleDateString('fr-FR') : '—'}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-4 rounded-r-2xl border-y border-r border-transparent text-right">
-                      <div className={cn(
-                        "inline-flex items-center gap-2 px-2 py-0.5 rounded-full",
-                        isEnCours ? "bg-emerald-50 dark:bg-emerald-500/10" : "bg-slate-100 dark:bg-slate-800"
-                      )}>
-                        <div className={cn(
-                          "w-1.5 h-1.5 rounded-full",
-                          isEnCours ? "bg-emerald-500" : "bg-slate-400"
-                        )} />
-                        <span className={cn(
-                          "text-[8px] font-black uppercase",
-                          isEnCours ? "text-emerald-600" : "text-slate-500"
-                        )}>
-                          {isEnCours ? "Actif" : "Archivé"}
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {affectation.commentaire && (
-              <div className="mt-4 p-4 rounded-2xl bg-slate-50/50 border border-slate-100/50">
-                <span className="text-[8px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Commentaire</span>
-                <p className="text-[10px] text-slate-600 italic leading-relaxed">{affectation.commentaire}</p>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-2 flex items-center gap-2">
+                <Fingerprint size={13} /> Mouvement Logistique
+              </p>
+              <h3 className="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight leading-tight">
+                {agentName}
+              </h3>
+              <div className="flex flex-wrap items-center gap-2 mt-4">
+                <Badge className={cn("h-8 text-xs font-bold uppercase tracking-wider px-4 rounded-lg", statutBadge)}>
+                  {isEnCours ? (isOverdue ? "RETARD DE RESTITUTION" : "EN COURS") : "DOSSIER CLÔTURÉ"}
+                </Badge>
+                {affectation.Projet?.nom && (
+                  <Badge className="h-8 text-xs font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 px-4 rounded-lg">
+                    <Briefcase size={13} className="mr-1.5" /> {affectation.Projet.nom}
+                  </Badge>
+                )}
               </div>
-            )}
-          </div>
-
-          {/* Observations */}
-          <div className="p-6 bg-slate-50/10 dark:bg-slate-900/20 rounded-3xl border border-slate-100 dark:border-slate-800">
-            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400 mb-3 flex items-center gap-2">
-              <MessageSquare size={14} /> Observations & Notes
-            </h3>
-            <p className="text-[10px] font-medium italic text-slate-600 dark:text-slate-400 leading-relaxed pl-3 border-l-2 border-fleet/20">
-              {affectation.commentaire || "Aucune observation particulière enregistrée pour cette affectation."}
-            </p>
+            </div>
           </div>
         </div>
 
-        {/* Check-in Form */}
-        {isEnCours && showCheckinForm && (
-          <div className="p-8 bg-fleet/5 rounded-[2.5rem] border border-fleet/10 animate-in fade-in slide-in-from-top-4 duration-300">
-            <h3 className="text-sm font-black uppercase tracking-widest text-fleet mb-6 flex items-center gap-3 italic">
-              <ArrowDownLeft size={20} className="p-1 bg-fleet text-white rounded-lg" /> 
-              Validation du Retour (Check-in)
-            </h3>
-            <form onSubmit={handleCheckinSubmit} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block ml-1">État au Retour</label>
-                  <select
-                    required
-                    value={checkinData.etat_retour}
-                    onChange={(e) => setCheckinData({ ...checkinData, etat_retour: e.target.value })}
-                    className="w-full h-12 px-4 bg-white border border-slate-200 rounded-2xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20 transition-all appearance-none italic"
-                  >
-                    <option value="">Sélectionner l'état...</option>
-                    {etats?.map(e => (
-                      <option key={e.id} value={e.id}>{e.libelle}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block ml-1">Commentaire de retour</label>
-                  <textarea
-                    value={checkinData.commentaire_retour}
-                    onChange={(e) => setCheckinData({ ...checkinData, commentaire_retour: e.target.value })}
-                    className="w-full p-4 bg-white border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-fleet/20 transition-all resize-none italic"
-                    rows={1}
-                    placeholder="Note sur l'état du matériel..."
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <Button type="button" variant="ghost" onClick={() => setShowCheckinForm(false)} className="rounded-xl font-black uppercase tracking-widest text-[10px]">
-                  Annuler
-                </Button>
-                <Button type="submit" variant="fleet" className="rounded-full px-8 font-black uppercase tracking-widest text-[10px] shadow-lg shadow-fleet/20">
-                  Valider le retour
-                </Button>
-              </div>
-            </form>
+        {/* ═══════════ 2. CADRE TEMPOREL ═══════════ */}
+        <DetailCard title="Cadre Temporel">
+          <div className="px-6 py-3 grid grid-cols-1 md:grid-cols-2 gap-x-14">
+            <div>
+              <Row label="Date d'Affectation" value={new Date(affectation.date_affectation).toLocaleDateString('fr-FR')} />
+            </div>
+            <div>
+              <Row
+                label="Échéance Prévue"
+                value={affectation.date_retour ? new Date(affectation.date_retour).toLocaleDateString('fr-FR') : 'Durée indéterminée'}
+              />
+            </div>
           </div>
-        )}
+        </DetailCard>
 
-        {/* Action Toggle */}
-        {isEnCours && !showCheckinForm && (
-          <div className="flex justify-center pt-2">
-            <Button 
-              onClick={() => setShowCheckinForm(true)}
-              className="group relative flex items-center gap-3 px-12 py-7 bg-fleet hover:bg-fleet-dark text-white rounded-[2rem] shadow-xl shadow-fleet/20 transition-all hover:-translate-y-1"
-            >
-              <div className="flex flex-col items-start">
-                <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-70">Action Requise</span>
-                <span className="text-sm font-black uppercase italic tracking-widest">Effectuer le Check-in</span>
-              </div>
-              <ArrowDownLeft size={24} className="group-hover:translate-x-1 group-hover:translate-y-1 transition-transform" />
-            </Button>
+        {/* ═══════════ 3. RESPONSABLE RATTACHÉ ═══════════ */}
+        <DetailCard title="Responsable Rattaché">
+          <div className="px-6 py-3 grid grid-cols-1 md:grid-cols-2 gap-x-14">
+            <div>
+              <Row label="Nom & Prénom" value={agentName} />
+            </div>
+            <div>
+              <Row label="Matricule Interne" value={affectation.Agent?.matricule || '—'} />
+            </div>
           </div>
+        </DetailCard>
+
+        {/* ═══════════ 4. MATÉRIEL SOUS RESPONSABILITÉ ═══════════ */}
+        <DetailCard title="Matériel Sous Responsabilité">
+          <div className="px-6 py-3 grid grid-cols-1 md:grid-cols-2 gap-x-14">
+            <div>
+              <Row label="Libellé Matériel" value={affectation.Materiel?.libelle || '—'} />
+            </div>
+            <div>
+              <Row label="Numéro de Série" value={affectation.Materiel?.numero_serie || '—'} mono />
+              <Row label="Catégorie Technique" value={affectation.Materiel?.TypeMateriel?.nom || 'STANDARD'} />
+            </div>
+          </div>
+        </DetailCard>
+
+        {/* ═══════════ 5. CONTEXTE DE MISSION ═══════════ */}
+        <DetailCard title="Contexte de Mission">
+          <div className="px-6 py-5">
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+              {affectation.commentaire || "Aucune observation technique consignée."}
+            </p>
+          </div>
+        </DetailCard>
+
+        {/* ═══════════ 6. RESTITUTION ═══════════ */}
+        {isEnCours && (
+          <DetailCard
+            title="Restitution du Matériel"
+            right={<ShieldCheck size={16} className="text-slate-400" />}
+          >
+            {!showCheckinForm ? (
+              <div className="px-6 py-6">
+                <button
+                  onClick={() => setShowCheckinForm(true)}
+                  className="flex items-center gap-3 px-6 h-10 bg-fleet text-white rounded-xl text-xs font-bold uppercase tracking-widest shadow-lg shadow-fleet/20 hover:scale-[1.02] transition-all"
+                >
+                  <ArrowDownLeft size={16} />
+                  Enregistrer la Restitution
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleCheckinSubmit} className="px-6 py-6 space-y-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <SearchableSelect
+                    label="État au Retour *"
+                    value={etats?.find(e => String(e.id) === String(checkinData.etat_retour))?.libelle || ""}
+                    options={etats || []}
+                    onChange={(val) => setCheckinData({ ...checkinData, etat_retour: val })}
+                    getLabel={(o) => o.libelle}
+                    placeholder="SÉLECTIONNER L'ÉTAT"
+                  />
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-slate-900 dark:text-white mb-2 block">Commentaire d'Audit</label>
+                    <input
+                      type="text"
+                      value={checkinData.commentaire_retour}
+                      onChange={(e) => setCheckinData({ ...checkinData, commentaire_retour: e.target.value })}
+                      className={inputClass()}
+                      placeholder="Observations sur l'état..."
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-3 pt-2">
+                  <button type="button" onClick={() => setShowCheckinForm(false)} className="h-10 px-6 text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-colors">
+                    Annuler
+                  </button>
+                  <button type="submit" className="h-10 px-8 bg-fleet text-white rounded-xl text-xs font-bold uppercase tracking-widest shadow-lg shadow-fleet/10 hover:scale-[1.02] transition-all">
+                    Valider Retour
+                  </button>
+                </div>
+              </form>
+            )}
+          </DetailCard>
         )}
       </div>
     </ModernModal>

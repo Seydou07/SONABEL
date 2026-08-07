@@ -3,8 +3,12 @@ import api from './api';
 
 const agentService = {
   // Récupérer tous les agents
-  getAll: async (service = null) => {
-    const url = service ? `/agents?service=${service}` : '/agents';
+  getAll: async (projectId = null, uniteId = null) => {
+    let url = '/agents';
+    const params = [];
+    if (projectId) params.push(`projet_id=${projectId}`);
+    if (uniteId && uniteId !== 'ALL') params.push(`unite_id=${uniteId}`);
+    if (params.length) url += '?' + params.join('&');
     const response = await api.get(url); 
     return response.data;
   },
@@ -36,6 +40,12 @@ const agentService = {
   // Récupérer les fonctions (depuis /api/config/fonctions)
   getFonctions: async () => {
     const response = await api.get('/config/fonctions');
+    return response.data;
+  },
+
+  // Récupérer les unités (depuis /api/config/unites)
+  getUnites: async () => {
+    const response = await api.get('/config/unites');
     return response.data;
   },
 

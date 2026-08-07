@@ -1,32 +1,38 @@
 // pages/projets/ProjetModal.jsx — Vue détaillée avec agents + matériels dynamiques
 import React, { useState, useEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Calendar, DollarSign, Building, Users, Package, User, XCircle } from 'lucide-react';
+import { Calendar, DollarSign, Building, Package, User, FileText } from 'lucide-react';
 import api from '../../services/api';
+import ModernModal from '../../components/ModernModal';
+import { Badge } from '../../components/ui/Badge';
+import { cn } from '../../utils/cn';
+import { labelClass, inputClass, Card, SectionTitle, SearchableSelect, textareaClass, DetailCard, Row, FermerButton } from '../../components/form/FormFields';
 
-const ProjetModal = ({ open, onClose, initialData, mode, onSave }) => {
+const ProjetModal = ({ open, onClose, initialData, mode, onSave, unites }) => {
   const [formData, setFormData] = useState({
     nom: '', description: '', date_debut: '', date_fin: '',
-    statut: 'en_cours', budget: '', service: ''
+    statut: 'en_cours', budget: '', unite_id: ''
   });
   const [errors, setErrors] = useState({});
   const [projetDetail, setProjetDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   useEffect(() => {
-    if (initialData && mode !== 'add') {
-      setFormData({
-        nom: initialData.nom || '', description: initialData.description || '',
-        date_debut: initialData.date_debut || '', date_fin: initialData.date_fin || '',
-        statut: initialData.statut || 'en_cours', budget: initialData.budget || '',
-        service: initialData.service || ''
-      });
-      if (mode === 'view' && initialData.id) loadProjetDetail(initialData.id);
-    } else {
-      resetForm();
-      setProjetDetail(null);
+    if (open) {
+      if (initialData && mode !== 'add') {
+        setFormData({
+          nom: initialData.nom || '', description: initialData.description || '',
+          date_debut: initialData.date_debut || '', date_fin: initialData.date_fin || '',
+          statut: initialData.statut || 'en_cours', budget: initialData.budget || '',
+          unite_id: initialData.unite_id || ''
+        });
+        if (mode === 'view' && initialData.id) loadProjetDetail(initialData.id);
+      } else {
+        resetForm();
+        setProjetDetail(null);
+      }
     }
-  }, [initialData, mode]);
+  }, [initialData, mode, open]);
 
   const loadProjetDetail = async (id) => {
     setLoadingDetail(true);
@@ -38,8 +44,31 @@ const ProjetModal = ({ open, onClose, initialData, mode, onSave }) => {
   };
 
   const resetForm = () => {
-    setFormData({ nom: '', description: '', date_debut: '', date_fin: '', statut: 'en_cours', budget: '', service: '' });
+    setFormData({ nom: '', description: '', date_debut: '', date_fin: '', statut: 'en_cours', budget: '', unite_id: '' });
     setErrors({});
+  };
+
+  const getUniteLabel = (id) => {
+    if (!id) return '—';
+    const unite = (unites || []).find(u => String(u.id) === String(id));
+    return unite ? unite.sigle || unite.nom : id;
+  };
+
+  const getUniteDisplay = (id) => {
+    const unite = (unites || []).find(u => String(u.id) === String(id));
+    return unite ? (unite.sigle ? `${unite.sigle} — ${unite.nom}` : unite.nom) : '';
+  };
+
+  const STATUT_OPTIONS = [
+    { id: 'en_cours', nom: 'En cours' },
+    { id: 'termine', nom: 'Terminé' },
+    { id: 'suspendu', nom: 'Suspendu' },
+    { id: 'annule', nom: 'Annulé' }
+  ];
+
+  const getStatutLabel = (id) => {
+    const s = STATUT_OPTIONS.find(o => o.id === id);
+    return s ? s.nom : '';
   };
 
   const handleChange = (e) => {
@@ -76,256 +105,237 @@ const ProjetModal = ({ open, onClose, initialData, mode, onSave }) => {
   if (mode === 'view') {
     const detail = projetDetail || initialData;
     const agents = detail?.agents || [];
-    const affectations = detail?.affectations || [];
+    const affectations = (detail?.affectations || []).filter(aff => aff.materiel_id || aff.Materiel);
     const statut = getStatutStyle(formData.statut);
+    const budget = formData.budget ? `${parseFloat(formData.budget).toLocaleString('fr-FR')} FCFA` : '—';
 
     return (
-      <Dialog.Root open={open} onOpenChange={onClose}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 bg-slate-950/20 backdrop-blur-sm z-[99999]" />
-          <Dialog.Content className="fixed top-1/2 left-[calc(50%+144px)] transform -translate-x-1/2 -translate-y-1/2 max-w-3xl w-[90%] md:w-full bg-white dark:bg-slate-950 rounded-[2.5rem] shadow-2xl overflow-hidden z-[100000] flex flex-col max-h-[90vh] border border-slate-100 dark:border-slate-800">
-            {/* Header - Compact h-14 */}
-            <div className="sticky top-0 z-50 bg-fleet text-white h-14 shrink-0 flex items-center justify-between px-8">
-              <Dialog.Title className="text-[11px] font-black uppercase tracking-[0.25em] flex items-center gap-3">
-                <Building className="w-4 h-4" /> Fiche Projet
-              </Dialog.Title>
-              <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full text-white transition-all">
-                <XCircle className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-4">
-              {/* Project Hero */}
-              <div className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xl font-black text-slate-900 uppercase tracking-wide">{formData.nom || '—'}</p>
-                    <p className="text-[11px] font-black text-slate-400 uppercase tracking-widest mt-0.5">{formData.service || 'Service non défini'}</p>
-                  </div>
-                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${statut.bg} ${statut.text}`}>
+      <ModernModal
+        open={open}
+        onClose={onClose}
+        title="FICHE PROJET"
+        icon={Building}
+        maxWidth="4xl"
+        actions={<FermerButton onClick={onClose} />}
+      >
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-6 p-6">
+              <div className="w-24 h-24 rounded-2xl bg-fleet/10 border-2 border-fleet/20 flex items-center justify-center shrink-0">
+                <Building size={36} className="text-fleet" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">Projet Sectoriel</p>
+                <h3 className="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight leading-tight">
+                  {formData.nom || '—'}
+                </h3>
+                <div className="flex flex-wrap items-center gap-2 mt-4">
+                  <Badge className={cn("h-8 text-xs font-bold uppercase tracking-wider border px-4 rounded-lg", statut.bg, statut.text)}>
                     {statut.label}
-                  </span>
+                  </Badge>
+                  <Badge className="h-8 text-xs font-bold uppercase tracking-wider bg-fleet/10 text-fleet border border-fleet/20 px-4 rounded-lg">
+                    <DollarSign size={13} className="mr-1.5" /> {budget}
+                  </Badge>
                 </div>
-              </div>
-
-              {/* Description */}
-              {formData.description && (
-                <div className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
-                  <h3 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3 flex items-center gap-2">
-                    <div className="w-1 h-3 bg-fleet rounded-full" />Description
-                  </h3>
-                  <p className="text-sm font-medium text-slate-700 leading-relaxed">{formData.description}</p>
-                </div>
-              )}
-
-              {/* Planning & Budget */}
-              <div className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
-                <h3 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-4 flex items-center gap-2">
-                  <div className="w-1 h-3 bg-fleet rounded-full" />Planning & Budget
-                </h3>
-                <div className="grid grid-cols-3 gap-5">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-fleet/10 flex items-center justify-center shrink-0">
-                      <Calendar className="w-4 h-4 text-fleet" />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Début</p>
-                      <p className="text-sm font-bold text-slate-900">{formData.date_debut ? new Date(formData.date_debut).toLocaleDateString('fr-FR') : '—'}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-red-50 flex items-center justify-center shrink-0">
-                      <Calendar className="w-4 h-4 text-red-500" />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Fin</p>
-                      <p className="text-sm font-bold text-slate-900">{formData.date_fin ? new Date(formData.date_fin).toLocaleDateString('fr-FR') : '—'}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-amber-50 flex items-center justify-center shrink-0">
-                      <DollarSign className="w-4 h-4 text-amber-500" />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Budget</p>
-                      <p className="text-sm font-bold text-slate-900">{formData.budget ? `${parseFloat(formData.budget).toLocaleString('fr-FR')} FCFA` : '—'}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* AGENTS Section */}
-              <div className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
-                <h3 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-4 flex items-center gap-2">
-                  <div className="w-1 h-3 bg-fleet rounded-full" />
-                  <Users className="w-3 h-3" /> Agents ({agents.length})
-                </h3>
-                {agents.length > 0 ? (
-                  <div className="space-y-2">
-                    {agents.map(agent => (
-                      <div key={agent.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
-                        <div className="w-9 h-9 rounded-lg bg-fleet/10 flex items-center justify-center shrink-0">
-                          <User className="w-4 h-4 text-fleet" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold text-slate-900">{agent.nom} {agent.prenom}</p>
-                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{agent.matricule} {agent.service ? `• ${agent.service}` : ''}</p>
-                        </div>
-                        {agent.telephone && <span className="text-xs text-slate-400 shrink-0">{agent.telephone}</span>}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                    <p className="text-sm text-slate-400">Aucun agent affecté</p>
-                  </div>
-                )}
-              </div>
-
-              {/* MATÉRIELS Section */}
-              <div className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
-                <h3 className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-4 flex items-center gap-2">
-                  <div className="w-1 h-3 bg-fleet rounded-full" />
-                  <Package className="w-3 h-3" /> Matériels affectés ({affectations.length})
-                </h3>
-                {affectations.length > 0 ? (
-                  <div className="space-y-2">
-                    {affectations.map(aff => (
-                      <div key={aff.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
-                        <div className="w-9 h-9 rounded-lg bg-fleet/10 flex items-center justify-center shrink-0">
-                          <Package className="w-4 h-4 text-fleet" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold text-slate-900">{aff.Materiel?.libelle || '—'}</p>
-                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">SN: {aff.Materiel?.numero_serie || '—'}</p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="text-[10px] font-bold text-slate-500">{aff.Agent ? `${aff.Agent.nom} ${aff.Agent.prenom}` : '—'}</p>
-                          {aff.etatSortie && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase mt-0.5"
-                              style={{ backgroundColor: `${aff.etatSortie.couleur || '#999'}20`, color: aff.etatSortie.couleur || '#999' }}>
-                              {aff.etatSortie.libelle}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                    <p className="text-sm text-slate-400">Aucun matériel affecté</p>
-                  </div>
-                )}
               </div>
             </div>
+          </div>
 
-            {/* Footer */}
-            <div className="shrink-0 p-4 bg-white border-t border-slate-100 flex items-center justify-end px-6">
-              <button onClick={onClose} className="h-9 rounded-xl px-6 font-bold text-slate-500 border border-slate-200 text-[11px] uppercase tracking-widest hover:bg-slate-50 transition-all">
-                Fermer
-              </button>
+          <DetailCard title="Informations Administratives">
+            <div className="px-6 py-3 grid grid-cols-1 md:grid-cols-2 gap-x-14">
+              <div>
+                <Row label="Date Lancement" value={formData.date_debut ? new Date(formData.date_debut).toLocaleDateString('fr-FR') : '—'} />
+                <Row label="Statut" value={statut.label} />
+              </div>
+              <div>
+                <Row label="Échéance Prévue" value={formData.date_fin ? new Date(formData.date_fin).toLocaleDateString('fr-FR') : '—'} />
+                <Row label="Unité" value={getUniteLabel(formData.unite_id)} />
+              </div>
             </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+          </DetailCard>
+
+          <DetailCard title="Objectifs & Périmètre">
+            <div className="px-6 py-5">
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+                {formData.description || "Aucune description technique spécifiée pour ce projet."}
+              </p>
+            </div>
+          </DetailCard>
+
+          <DetailCard title={`Ressources Humaines (${agents.length})`}>
+            {agents.length > 0 ? (
+              <div className="px-6 py-4 space-y-2">
+                {agents.map(agent => (
+                  <div key={agent.id} className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 last:border-0 group">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-fleet/10 text-fleet flex items-center justify-center text-xs font-bold uppercase">
+                        {agent.nom?.charAt(0)}{agent.prenom?.charAt(0)}
+                      </div>
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white">{agent.nom} {agent.prenom}</span>
+                    </div>
+                    <span className="text-xs font-medium text-slate-500">{agent.matricule}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="px-6 py-10 text-center">
+                <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Aucun agent affecté</p>
+              </div>
+            )}
+          </DetailCard>
+
+          <DetailCard title={`Parc Matériel (${affectations.length})`}>
+            {affectations.length > 0 ? (
+              <div className="px-6 py-4 space-y-2">
+                {affectations.map(aff => (
+                  <div key={aff.id} className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 last:border-0 group">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-fleet/10 text-fleet flex items-center justify-center shrink-0">
+                        <Package size={15} />
+                      </div>
+                      <span className="text-xs font-bold text-slate-900 dark:text-white uppercase truncate max-w-[220px]">{aff.Materiel?.libelle || '—'}</span>
+                    </div>
+                    <span className="font-mono text-xs font-bold text-fleet">{aff.Materiel?.numero_serie || '—'}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="px-6 py-10 text-center">
+                <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Aucun matériel listé</p>
+              </div>
+            )}
+          </DetailCard>
+        </div>
+      </ModernModal>
     );
   }
 
-  // ─── ADD / EDIT MODE ───────────────────────────────────
   return (
-    <Dialog.Root open={open} onOpenChange={onClose}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-slate-950/20 backdrop-blur-sm z-[99999]" />
-        <Dialog.Content className="fixed top-1/2 left-[calc(50%+144px)] transform -translate-x-1/2 -translate-y-1/2 max-w-3xl w-[90%] md:w-full bg-white dark:bg-slate-950 rounded-[2.5rem] shadow-2xl overflow-hidden z-[100000] flex flex-col max-h-[90vh] border border-slate-100 dark:border-slate-800">
-          {/* Header - Compact h-14 */}
-          <div className="sticky top-0 z-50 bg-fleet text-white h-14 shrink-0 flex items-center px-8">
-            <Dialog.Title className="text-[11px] font-black uppercase tracking-[0.25em] flex items-center gap-3 italic">
-              <Calendar className="w-5 h-5 italic" />
-              {mode === 'add' ? 'Ajouter un projet' : 'Modifier le projet'}
-            </Dialog.Title>
-          </div>
-          <div className="flex-1 overflow-y-auto no-scrollbar p-8 pt-6 space-y-6">
-            <div className="bg-slate-50/50 rounded-[2rem] border border-slate-100 p-6">
-              <h3 className="text-[9px] font-black uppercase tracking-[0.3em] text-fleet mb-5 flex items-center gap-2">
-                <div className="w-1 h-3 bg-fleet rounded-full" />Informations Stratégiques
-              </h3>
-              <div className="grid grid-cols-2 gap-5">
-                <div className="col-span-2 md:col-span-1">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Nom du projet *</label>
-                  <input type="text" name="nom" value={formData.nom} onChange={handleChange}
-                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all" placeholder="Ex: Déploiement Fibre Optique" />
-                  {errors.nom && <p className="text-red-500 text-[10px] font-bold mt-1.5 ml-1 italic">{errors.nom}</p>}
-                </div>
-                <div className="col-span-2 md:col-span-1">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Service / Département</label>
-                  <input type="text" name="service" value={formData.service} onChange={handleChange}
-                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all" placeholder="Ex: DSI, Logistique" />
-                </div>
-                <div className="col-span-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Description Détaillée</label>
-                  <textarea name="description" value={formData.description} onChange={handleChange} rows={3}
-                    className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-600 resize-none focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all leading-relaxed" placeholder="Objectifs et périmètre du projet..." />
-                </div>
-                <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Statut Initial</label>
-                  <select name="statut" value={formData.statut} onChange={handleChange}
-                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-slate-800 focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all appearance-none cursor-pointer uppercase tracking-tight italic">
-                    <option value="en_cours">En cours</option>
-                    <option value="termine">Terminé</option>
-                    <option value="suspendu">Suspendu</option>
-                    <option value="annule">Annulé</option>
-                  </select>
-                </div>
+    <ModernModal
+      open={open}
+      onClose={onClose}
+      title={mode === 'add' ? 'Nouveau Projet' : 'Modification du Projet'}
+      icon={Building}
+      maxWidth="4xl"
+      className="max-h-[96vh]"
+      actions={
+        <>
+          <button
+            onClick={onClose}
+            type="button"
+            className="h-10 px-8 text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600 transition-colors"
+          >
+            ANNULER
+          </button>
+          <button
+            onClick={handleSubmit}
+            type="button"
+            className="h-10 px-12 bg-fleet text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-xl shadow-fleet/20 hover:scale-[1.02] active:scale-95 transition-all"
+          >
+            ENREGISTRER
+          </button>
+        </>
+      }
+    >
+      <div className="p-2 space-y-5">
+        <div className="grid grid-cols-1 gap-6 items-start">
+          {/* ═══════════ 1. IDENTITÉ & STRATÉGIE ═══════════ */}
+          <Card>
+            <SectionTitle>Identité & Stratégie</SectionTitle>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="group">
+                <label className={labelClass}>Nom du projet *</label>
+                <input
+                  type="text"
+                  name="nom"
+                  value={formData.nom}
+                  onChange={handleChange}
+                  className={inputClass(errors.nom)}
+                  placeholder="Ex: EXTENSION RÉSEAU NORD"
+                />
+                {errors.nom && <p className="text-rose-500 text-xs mt-2">{errors.nom}</p>}
+              </div>
+
+              <SearchableSelect
+                label="État actuel"
+                value={getStatutLabel(formData.statut)}
+                onChange={(value) => {
+                  setFormData(p => ({ ...p, statut: value }));
+                  if (errors.statut) setErrors(p => ({ ...p, statut: '' }));
+                }}
+                options={STATUT_OPTIONS}
+                placeholder="Choisir un état..."
+              />
+
+              <div className="group md:col-span-2">
+                <label className={labelClass}>Notes & Objectifs</label>
+                <textarea
+                  name="description"
+                  value={formData.description}
+                  onChange={handleChange}
+                  rows={4}
+                  className={textareaClass}
+                  placeholder="Détails techniques et périmètre d'exécution..."
+                />
               </div>
             </div>
-            <div className="bg-slate-50/50 rounded-[2rem] border border-slate-100 p-6">
-              <h3 className="text-[9px] font-black uppercase tracking-[0.3em] text-fleet mb-5 flex items-center gap-2">
-                <div className="w-1 h-3 bg-fleet rounded-full" />Planning & Budgetisation
-              </h3>
-              <div className="grid grid-cols-2 gap-5">
-                <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Date de lancement *</label>
-                  <input type="date" name="date_debut" value={formData.date_debut} onChange={handleChange}
-                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all" />
-                  {errors.date_debut && <p className="text-red-500 text-[10px] font-bold mt-1.5 ml-1 italic">{errors.date_debut}</p>}
-                </div>
-                <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Échéance prévue</label>
-                  <input type="date" name="date_fin" value={formData.date_fin} onChange={handleChange}
-                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all" />
-                </div>
-                <div className="col-span-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 block ml-1">Budget Total (FCFA)</label>
-                  <div className="relative">
-                     <input type="number" name="budget" value={formData.budget} onChange={handleChange}
-                       className="w-full pl-4 pr-12 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-fleet focus:outline-none focus:ring-2 focus:ring-fleet/20 focus:border-fleet outline-none transition-all" placeholder="0" />
-                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] font-black text-slate-300 uppercase italic">FCFA</span>
-                  </div>
+          </Card>
+
+          {/* ═══════════ 2. ÉCHÉANCIER & BUDGET ═══════════ */}
+          <Card>
+            <SectionTitle>Échéancier & Budget</SectionTitle>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="group">
+                <label className={labelClass}>Date de Lancement *</label>
+                <input
+                  type="date"
+                  name="date_debut"
+                  value={formData.date_debut}
+                  onChange={handleChange}
+                  className={cn(inputClass(errors.date_debut), "text-xs")}
+                />
+                {errors.date_debut && <p className="text-rose-500 text-xs mt-2">{errors.date_debut}</p>}
+              </div>
+              <div className="group">
+                <label className={labelClass}>Date de Livraison</label>
+                <input
+                  type="date"
+                  name="date_fin"
+                  value={formData.date_fin}
+                  onChange={handleChange}
+                  className={cn(inputClass(false), "text-xs")}
+                />
+              </div>
+
+              <div className="group">
+                <label className={labelClass}>Budget Prévisionnel (FCFA)</label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    name="budget"
+                    value={formData.budget}
+                    onChange={handleChange}
+                    className={cn(inputClass(false), "pr-16")}
+                    placeholder="0.00"
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-400">FCFA</span>
                 </div>
               </div>
+
+              <SearchableSelect
+                label="Unité"
+                value={getUniteDisplay(formData.unite_id)}
+                onChange={(value) => setFormData(p => ({ ...p, unite_id: value }))}
+                options={unites || []}
+                placeholder="Rechercher une unité..."
+              />
             </div>
-          </div>
-          <div className="shrink-0 p-6 bg-white border-t border-slate-50 px-8">
-            <div className="flex justify-end gap-3">
-              <button 
-                onClick={onClose} 
-                className="h-9 rounded-full px-8 font-black text-slate-400 border border-slate-100 text-[10px] uppercase tracking-widest hover:bg-slate-50 transition-all active:scale-95"
-              >
-                Annuler
-              </button>
-              <button 
-                onClick={handleSubmit} 
-                className="h-9 rounded-full px-10 bg-fleet text-white font-black text-[10px] uppercase tracking-widest hover:-translate-y-0.5 transition-all shadow-lg shadow-fleet/20 active:scale-95"
-              >
-                Enregistrer
-              </button>
-            </div>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </Card>
+        </div>
+      </div>
+    </ModernModal>
   );
 };
 
 export default ProjetModal;
+

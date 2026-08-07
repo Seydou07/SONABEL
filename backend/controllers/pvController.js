@@ -25,23 +25,18 @@ const findOrCreateEntity = async (Model, value, field = 'nom') => {
 // Récupérer tous les PV
 exports.getAll = async (req, res) => {
   try {
-    let whereClause = req.serviceFilter || {};
-    
-    // Si on demande spécifiquement SONABEL, on inclut aussi les anciens PV (service is null)
-    if (whereClause.service === 'SONABEL') {
-      whereClause = {
-        [Op.or]: [
-          { service: 'SONABEL' },
-          { service: null }
-        ]
-      };
+    let whereClause = req.projectFilter || {};
+
+    const uniteId = req.query.unite_id || (req.uniteFilter ? req.uniteFilter.unite_id : null);
+    if (uniteId && uniteId !== 'ALL' && uniteId !== 'null' && uniteId !== 'undefined') {
+      whereClause.unite_id = uniteId;
     }
 
     const pvs = await PvReception.findAll({
       where: whereClause,
       include: [
-        { model: Projet, as: 'projet', attributes: ['id', 'nom', 'service'] },
-        { model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule', 'service'] }
+        { model: Projet, as: 'projet', attributes: ['id', 'nom'] },
+        { model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule'] }
       ],
       order: [['date_reception', 'DESC']]
     });
@@ -74,7 +69,7 @@ exports.getById = async (req, res) => {
 // Créer un PV avec upload de fichier
 exports.create = async (req, res) => {
   try {
-    const { numero_marche, objet, date_reception, lieu, observations, projet_id, agent_id, service } = req.body;
+    const { numero_marche, objet, date_reception, lieu, observations, projet_id, agent_id, unite_id } = req.body;
 
     // Déterminer si projet_id/agent_id sont des IDs numériques ou des noms
     const finalProjetId = (!isNaN(projet_id) && projet_id !== '') ? parseInt(projet_id) : null;
@@ -98,7 +93,7 @@ exports.create = async (req, res) => {
       projet_nom: finalProjetNom,
       agent_id: finalAgentId,
       agent_nom: finalAgentNom,
-      service: service || (req.user ? req.user.service : 'SONABEL')
+      unite_id: unite_id || null
     });
 
     // Recharger avec les relations
@@ -127,7 +122,7 @@ exports.update = async (req, res) => {
       return res.status(404).json({ message: 'PV non trouvé' });
     }
 
-    const { numero_marche, objet, date_reception, lieu, observations, projet_id, agent_id, service } = req.body;
+    const { numero_marche, objet, date_reception, lieu, observations, projet_id, agent_id, unite_id } = req.body;
 
     const finalProjetId = projet_id !== undefined ? ((!isNaN(projet_id) && projet_id !== '') ? parseInt(projet_id) : null) : pv.projet_id;
     const finalProjetNom = projet_id !== undefined ? (finalProjetId ? null : projet_id) : pv.projet_nom;
@@ -145,7 +140,7 @@ exports.update = async (req, res) => {
       projet_nom: finalProjetNom,
       agent_id: finalAgentId,
       agent_nom: finalAgentNom,
-      service: service !== undefined ? service : pv.service
+      unite_id: unite_id !== undefined ? (unite_id || null) : pv.unite_id
     };
 
     // Si un nouveau fichier est uploadé, supprimer l'ancien

@@ -1,5 +1,5 @@
 // controllers/projetController.js
-const { Projet, Agent, Historique, Affectation, Materiel, EtatMateriel } = require('../models');
+const { Projet, Agent, AffectationAgent, Historique, Affectation, Materiel, EtatMateriel } = require('../models');
 
 // Récupérer tous les projets
 exports.getAllProjets = async (req, res) => {
@@ -7,12 +7,17 @@ exports.getAllProjets = async (req, res) => {
     const queryOptions = {
       order: [['createdAt', 'DESC']],
       include: [
-        { model: Agent, as: 'agents', attributes: ['id', 'nom', 'prenom', 'matricule'] }
+        { model: Agent, as: 'agents', attributes: ['id', 'nom', 'prenom', 'matricule'] },
+        { model: Agent, as: 'agentsAffectes', attributes: ['id', 'nom', 'prenom', 'matricule'], through: { attributes: [] } }
       ]
     };
 
-    if (req.serviceFilter) {
-      queryOptions.where = req.serviceFilter;
+    if (req.projectFilter) {
+      queryOptions.where = { id: req.projectFilter.projet_id };
+    }
+    const uniteId = req.query.unite_id || (req.uniteFilter ? req.uniteFilter.unite_id : null);
+    if (uniteId && uniteId !== 'ALL' && uniteId !== 'null' && uniteId !== 'undefined') {
+      queryOptions.where = { ...queryOptions.where, unite_id: uniteId };
     }
 
     const projets = await Projet.findAll(queryOptions);
@@ -28,18 +33,34 @@ exports.getAllProjets = async (req, res) => {
 exports.getProjetById = async (req, res) => {
   try {
     const where = { id: req.params.id };
-    if (req.serviceFilter) {
-      Object.assign(where, req.serviceFilter);
+    if (req.projectFilter) {
+      // If user is restricted to a project, they can only see that project
+      if (req.projectFilter.projet_id != req.params.id) {
+        return res.status(403).json({ message: 'Accès non autorisé à ce projet' });
+      }
     }
     
     const projet = await Projet.findOne({ where });
     if (!projet) return res.status(404).json({ message: 'Projet non trouvé' });
 
-    // Agents affectés à ce projet (via table agents.projet_id)
-    const agents = await Agent.findAll({
+    // Agents affectés à ce projet (via legacy projet_id ET via AffectationAgent)
+    const agentsLegacy = await Agent.findAll({
       where: { projet_id: req.params.id },
-      attributes: ['id', 'nom', 'prenom', 'matricule', 'email', 'telephone', 'service']
+      attributes: ['id', 'nom', 'prenom', 'matricule', 'email', 'telephone']
     });
+    const agentsMulti = await AffectationAgent.findAll({
+      where: { projet_id: req.params.id },
+      include: [{ model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule', 'email', 'telephone'] }]
+    });
+    // Fusionner les deux listes (éviter les doublons)
+    const agentMap = new Map();
+    agentsLegacy.forEach(a => agentMap.set(a.id, a.get({ plain: true })));
+    agentsMulti.forEach(aa => {
+      if (aa.Agent && !agentMap.has(aa.Agent.id)) {
+        agentMap.set(aa.Agent.id, aa.Agent.get ? aa.Agent.get({ plain: true }) : aa.Agent);
+      }
+    });
+    const agents = Array.from(agentMap.values());
 
     const { Marque, TypeMateriel } = require('../models');
     // Affectations en cours pour ce projet (matériels + agents dynamiques)
@@ -73,7 +94,7 @@ exports.getProjetById = async (req, res) => {
 // Créer un projet
 exports.createProjet = async (req, res) => {
   try {
-    const { nom, description, date_debut, date_fin, statut, budget } = req.body;
+    const { nom, description, date_debut, date_fin, statut, budget, unite_id } = req.body;
 
     const projet = await Projet.create({
       nom,
@@ -82,7 +103,7 @@ exports.createProjet = async (req, res) => {
       date_fin,
       statut: statut || 'en_cours',
       budget,
-      service: req.user.service || null
+      unite_id: unite_id || null
     });
 
     const cleanedProjet = projet.get({ plain: true });
@@ -198,47 +219,71 @@ exports.updateProjet = async (req, res) => {
 
 // Supprimer un projet
 exports.deleteProjet = async (req, res) => {
+  const t = await require('../config/database').transaction();
   try {
-    const projet = await Projet.findByPk(req.params.id);
+    const id = req.params.id;
+    const projet = await Projet.findByPk(id);
     if (!projet) {
       return res.status(404).json({ message: 'Projet non trouvé' });
     }
 
-    // Nettoyage automatique des dépendances pour permettre la suppression
-    const { Affectation, Materiel, PvReception, Historique } = require('../models');
+    console.log(`[DELETE] Nettoyage pour le projet ID: ${id} (${projet.nom})`);
 
-    // 1. Détacher les agents du projet
-    await Agent.update({ projet_id: null }, { where: { projet_id: req.params.id } });
+    const { Affectation, Materiel, PvReception, Historique, User, AffectationAgent } = require('../models');
+
+    // 1. Détacher les agents du projet (Projet principal de l'agent)
+    await Agent.update({ projet_id: null }, { where: { projet_id: id }, transaction: t });
+    console.log(' - Agents détachés');
 
     // 2. Détacher les affectations du projet
-    await Affectation.update({ projet_id: null }, { where: { projet_id: req.params.id } });
+    await Affectation.update({ projet_id: null }, { where: { projet_id: id }, transaction: t });
+    console.log(' - Affectations détachées');
 
     // 3. Détacher les matériels du projet
-    await Materiel.update({ id_projet: null }, { where: { id_projet: req.params.id } });
+    await Materiel.update({ id_projet: null }, { where: { id_projet: id }, transaction: t });
+    console.log(' - Matériels détachés');
 
     // 4. Détacher les PV du projet
-    await PvReception.update({ projet_id: null }, { where: { projet_id: req.params.id } });
+    await PvReception.update({ projet_id: null }, { where: { projet_id: id }, transaction: t });
+    console.log(' - PV détachés');
 
-    // 5. Détacher l'historique (pour éviter les erreurs de clé étrangère)
-    await Historique.update({ ancien_projet_id: null }, { where: { ancien_projet_id: req.params.id } });
-    await Historique.update({ nouvel_projet_id: null }, { where: { nouvel_projet_id: req.params.id } });
-
-    // Créer une trace dans l'historique avant de supprimer
-    try {
-      await Historique.create({
-        ancien_projet_id: projet.id,
-        type_mouvement: 'projet',
-        date_mouvement: new Date(),
-        commentaire: `Suppression du projet: ${projet.nom}`
-      });
-    } catch (histError) {
-      console.error('Erreur trace historique (non-bloquant):', histError);
+    // 5. Supprimer les affectations historiques agents/projets (obligatoire car projet_id non-null)
+    if (AffectationAgent) {
+      await AffectationAgent.destroy({ where: { projet_id: id }, transaction: t });
+      console.log(' - AffectationAgents supprimés');
     }
 
-    await projet.destroy();
+    // 6. Détacher l'historique des mouvements
+    await Historique.update({ ancien_projet_id: null }, { where: { ancien_projet_id: id }, transaction: t });
+    await Historique.update({ nouvel_projet_id: null }, { where: { nouvel_projet_id: id }, transaction: t });
+    console.log(' - Historique détaché');
+
+    // 7. Détacher les utilisateurs restreints à ce projet
+    await User.update({ projet_id: null }, { where: { projet_id: id }, transaction: t });
+    console.log(' - Utilisateurs détachés');
+
+    // Créer une trace finale dans l'historique (sans projet_id)
+    try {
+      await Historique.create({
+        type_mouvement: 'projet_delete',
+        date_mouvement: new Date(),
+        commentaire: `Suppression définitive du projet: ${projet.nom} (ID: ${id})`
+      }, { transaction: t });
+    } catch (histError) {
+      console.error('Erreur trace historique delete (non-bloquant):', histError);
+    }
+
+    await projet.destroy({ transaction: t });
+    await t.commit();
+    console.log('✅ Projet supprimé avec succès');
     res.json({ message: 'Projet supprimé avec succès' });
   } catch (error) {
-    console.error('Erreur suppression projet:', error);
-    res.status(500).json({ message: 'Erreur lors de la suppression du projet' });
+    await t.rollback();
+    console.error('❌ Erreur suppression projet:', error);
+    res.status(500).json({ 
+      message: 'Erreur lors de la suppression du projet',
+      details: error.message,
+      stack: error.stack
+    });
   }
 };

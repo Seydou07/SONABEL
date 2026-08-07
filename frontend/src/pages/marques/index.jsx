@@ -144,6 +144,15 @@ const MarquesPage = ({ userRole }) => {
                 )
               },
               {
+                field: 'type',
+                headerName: 'Type',
+                renderCell: ({ row }) => (
+                  <span className="text-[10px] font-bold text-slate-800 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg uppercase tracking-tight">
+                    {row.type || '—'}
+                  </span>
+                )
+              },
+              {
                 field: 'actions',
                   headerName: 'Actions',
                   headerClassName: 'text-right',

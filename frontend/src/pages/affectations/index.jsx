@@ -2,15 +2,17 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Box, Snackbar, Alert } from '@mui/material';
 import {
   Trash2 as DeleteIcon, Monitor as ComputerIcon, ArrowDownLeft as CheckinIcon,
-  Clock, Filter, Eye as ViewIcon, Edit2 as EditIcon
+  Clock, Filter, Eye as ViewIcon, Edit2 as EditIcon, Warehouse as WarehouseIcon
 } from 'lucide-react';
 import { DataTable } from '../../components';
 import affectationService from '../../services/affectationService';
+import materielService from '../../services/materielService';
 import AffectationModal from './AffectationModal';
 import AffectationDetailModal from './AffectationDetailModal';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
+import api from '../../services/api';
 
 const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
   const variants = {
@@ -40,7 +42,8 @@ const AffectationsPage = ({ userRole }) => {
   const [modalMode, setModalMode] = useState('add');
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [searchTerm, setSearchTerm] = useState('');
-  const [serviceFilter, setServiceFilter] = useState('ALL');
+  const [unites, setUnites] = useState([]);
+  const [uniteFilter, setUniteFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -48,9 +51,9 @@ const AffectationsPage = ({ userRole }) => {
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const activeService = serviceFilter === 'ALL' ? null : serviceFilter;
+      const activeUnite = uniteFilter === 'ALL' ? null : uniteFilter;
       const [affData, agData, matData, projData, etatsData] = await Promise.all([
-        affectationService.getAll(activeService),
+        affectationService.getAll({ unite_id: activeUnite }),
         affectationService.getAgents(),
         affectationService.getMateriels(),
         affectationService.getProjets(),
@@ -68,7 +71,16 @@ const AffectationsPage = ({ userRole }) => {
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { loadAllData(); }, [serviceFilter]);
+  const loadUnites = async () => {
+    try {
+      const response = await api.get('/config/unites');
+      setUnites(response.data);
+    } catch (error) {
+      console.error('Erreur chargement unités:', error);
+    }
+  };
+
+  useEffect(() => { loadAllData(); loadUnites(); }, [uniteFilter]);
 
   useEffect(() => {
     if (!searchTerm.trim()) {
@@ -208,30 +220,30 @@ const AffectationsPage = ({ userRole }) => {
       <Box sx={{ p: 4, bgcolor: 'slate.50/30', minHeight: '100vh', width: '100%', overflow: 'auto' }}>
         <DataTable
           containerClassName="force-scrollbar"
-          minWidth="1100px"
+          minWidth="880px"
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
           searchPlaceholder="Rechercher une affectation..."
           primaryAction={{ label: "Nouvelle Affectation", onClick: () => handleOpenModal('add') }}
           secondaryAction={{ label: "Export Excel", onClick: handleExport }}
           filters={userRole === 'admin' && (
-            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 px-3 h-11 shadow-sm">
-              <Filter size={16} className="text-slate-400" />
-              <select
-                value={serviceFilter}
-                onChange={(e) => setServiceFilter(e.target.value)}
-                className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
-              >
-                <option value="ALL">TOUS LES SERVICES</option>
-                <option value="SONABEL">SONABEL</option>
-                <option value="PEDCEL">PEDCEL</option>
-              </select>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+                <Filter size={16} className="text-slate-400" />
+                <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
+                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
+                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  {unites.map(u => (
+                    <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
           columns={[
             {
               field: 'materiel', headerName: 'Équipement',
-              width: '160px',
+              width: '140px',
               renderCell: ({ row }) => (
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400">
@@ -242,7 +254,7 @@ const AffectationsPage = ({ userRole }) => {
                       {row.Materiel?.libelle || 'Non affecté'}
                     </span>
                     {row.Materiel && (
-                      <span className="text-[11px] text-slate-400 font-black uppercase tracking-widest mt-0.5">
+                      <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">
                         {row.Materiel.numero_serie}
                       </span>
                     )}
@@ -252,7 +264,7 @@ const AffectationsPage = ({ userRole }) => {
             },
             {
               field: 'agent', headerName: 'Responsable',
-              width: '160px',
+              width: '140px',
               renderCell: ({ row }) => (
                 <div className="flex flex-col">
                   <span className="font-bold text-slate-800 leading-tight">{row.Agent ? `${row.Agent.nom} ${row.Agent.prenom}` : '—'}</span>
@@ -262,19 +274,10 @@ const AffectationsPage = ({ userRole }) => {
             },
             {
               field: 'projet', headerName: 'Projet',
-              width: '140px',
+              width: '120px',
               renderCell: ({ row }) => (
                 <span className="text-[13px] font-bold text-slate-900 uppercase tracking-widest leading-none">
                   {row.projet?.nom || '—'}
-                </span>
-              )
-            },
-            {
-              field: 'service', headerName: 'Service',
-              width: '90px',
-              renderCell: ({ row }) => (
-                <span className="text-[11px] text-slate-500 font-medium bg-slate-50 px-2 py-0.5 rounded uppercase tracking-wider">
-                  {row.Agent?.service || row.service || '—'}
                 </span>
               )
             },
@@ -284,7 +287,7 @@ const AffectationsPage = ({ userRole }) => {
               renderCell: ({ row }) => {
                 const es = row.etatSortie;
                 return es ? (
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase"
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase"
                     style={{ backgroundColor: `${es.couleur || '#999'}20`, color: es.couleur || '#999' }}>
                     {es.libelle}
                   </span>
@@ -307,7 +310,7 @@ const AffectationsPage = ({ userRole }) => {
                 const isOverdue = row.statut === 'en_cours' && row.date_retour && new Date(row.date_retour) < new Date();
                 return (
                   <div className="flex items-center gap-1">
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest leading-none"
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider leading-none"
                       style={{ backgroundColor: `${c}15`, color: c }}>
                       {getStatutLabel(row.statut)}
                     </span>
@@ -367,6 +370,7 @@ const AffectationsPage = ({ userRole }) => {
           agents={agents}
           materiels={materiels}
           projets={projets}
+          unites={unites}
           etats={etats}
         />
       )}

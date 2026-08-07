@@ -15,7 +15,8 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  Bookmark
+  Bookmark,
+  Building2
 } from 'lucide-react';
 import sonabelLogo from '../assets/sonabel.png';
 import { cn } from '../utils/cn'; 
@@ -28,7 +29,7 @@ const menuItems = [
   { text: 'Affectations', icon: ArrowLeftRight, path: '/affectations' },
   { text: 'Magasins', icon: Warehouse, path: '/magasins' },
   { text: 'Marques', icon: Tag, path: '/marques' },
-  { text: 'Types', icon: Bookmark, path: '/types' },
+  { text: 'Unités', icon: Building2, path: '/unites' },
   { text: 'PV Réception', icon: FileText, path: '/pv' },
   { text: 'Historique', icon: History, path: '/historique' },
   { text: 'Utilisateurs', icon: ShieldCheck, path: '/utilisateurs', adminOnly: true },
@@ -51,10 +52,10 @@ const Sidebar = ({ mobileOpen, onClose, collapsed, onLogout, userRole }) => {
           />
           {!collapsed && (
             <div className="flex flex-col leading-tight overflow-hidden animate-in fade-in slide-in-from-left-2 duration-300">
-              <span className="text-sm font-black tracking-tight text-white uppercase truncate">
+              <span className="text-sm font-bold tracking-tight text-white uppercase truncate">
                 Gestion
               </span>
-              <span className="text-[10px] font-black text-white/80 uppercase tracking-widest">
+              <span className="text-[10px] font-bold text-white/80 uppercase tracking-wider">
                 Matériel
               </span>
             </div>

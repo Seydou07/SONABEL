@@ -1,17 +1,33 @@
 // controllers/agentController.js
-const { Agent, Fonction, Projet, AffectationAgent, Historique, Affectation, Materiel, EtatMateriel, Marque, TypeMateriel } = require('../models');
+const { Agent, Fonction, Projet, AffectationAgent, Historique, Affectation, Materiel, EtatMateriel, Marque, TypeMateriel, Unite } = require('../models');
 
 // Récupérer tous les agents
 exports.getAllAgents = async (req, res) => {
   try {
+    const where = {};
+    if (req.projectFilter && req.projectFilter.projet_id) {
+      where.projet_id = req.projectFilter.projet_id;
+    }
+    const uniteId = req.query.unite_id || (req.uniteFilter ? req.uniteFilter.unite_id : null);
+    if (uniteId && uniteId !== 'ALL' && uniteId !== 'null' && uniteId !== 'undefined') {
+      where.unite_id = uniteId;
+    }
+
     const agents = await Agent.findAll({
-      where: req.serviceFilter || {},
+      where: where,
       include: [
         { model: Fonction, attributes: ['id', 'nom'] },
+        { model: Unite, as: 'unite', attributes: ['id', 'nom', 'sigle'] },
         {
           model: Projet,
           as: 'projet',
           attributes: ['id', 'nom', 'statut', 'date_debut', 'date_fin']
+        },
+        {
+          model: Projet,
+          as: 'projetsAffectes',
+          attributes: ['id', 'nom', 'statut'],
+          through: { attributes: ['id', 'date_debut', 'date_fin'] }
         },
         {
           model: Affectation,
@@ -39,19 +55,26 @@ exports.getAllAgents = async (req, res) => {
   }
 };
 
-// Récupérer un agent par ID — AVEC MATÉRIELS + PROJETS DYNAMIQUES
+// Récupérer un agent par ID
 exports.getAgentById = async (req, res) => {
   try {
     const where = { id: req.params.id };
-    if (req.serviceFilter) {
-      Object.assign(where, req.serviceFilter);
+    if (req.projectFilter) {
+      Object.assign(where, req.projectFilter);
     }
 
     const agent = await Agent.findOne({
       where,
       include: [
         { model: Fonction, attributes: ['id', 'nom'] },
+        { model: Unite, as: 'unite', attributes: ['id', 'nom', 'sigle'] },
         { model: Projet, as: 'projet', attributes: ['id', 'nom', 'statut', 'date_debut', 'date_fin'] },
+        {
+          model: Projet,
+          as: 'projetsAffectes',
+          attributes: ['id', 'nom', 'statut'],
+          through: { attributes: ['id', 'date_debut', 'date_fin'] }
+        },
         {
           model: Affectation,
           where: { statut: 'en_cours' },
@@ -83,16 +106,12 @@ exports.getAgentById = async (req, res) => {
 // Créer un agent
 exports.createAgent = async (req, res) => {
   try {
-    const { matricule, nom, prenom, date_naissance, telephone, email, fonction, projet_id, projets } = req.body;
+    const { matricule, nom, prenom, date_naissance, telephone, email, fonction, projet_id, projets_ids, unite_id } = req.body;
 
-    // Validation des champs requis
     if (!matricule || !nom) {
-      return res.status(400).json({
-        message: 'Le matricule et le nom sont requis'
-      });
+      return res.status(400).json({ message: 'Le matricule et le nom sont requis' });
     }
 
-    // Helper function for find or create
     const findOrCreateEntity = async (Model, value, field = 'nom') => {
       if (!value || (typeof value === 'string' && value.trim() === '')) return null;
       if (!isNaN(value) && value !== '') return parseInt(value);
@@ -110,7 +129,6 @@ exports.createAgent = async (req, res) => {
 
     const fonctionId = await findOrCreateEntity(Fonction, fonction);
 
-    // Créer l'agent
     const agent = await Agent.create({
       matricule: matricule.trim(),
       nom: nom.trim(),
@@ -119,20 +137,27 @@ exports.createAgent = async (req, res) => {
       telephone: telephone ? telephone.trim() : null,
       email: email ? email.trim() : null,
       fonction_id: fonctionId,
-      projet_id: projet_id || null,
-      service: req.body.service ? req.body.service.trim() : null
+      unite_id: unite_id || null,
+      projet_id: projet_id || null
     });
 
-    // Ajouter les projets multiples si fournis
-    if (projets && Array.isArray(projets) && projets.length > 0) {
-      await agent.addProjets(projets);
+    // Ajouter les affectations multi-projets
+    if (projets_ids && Array.isArray(projets_ids) && projets_ids.length > 0) {
+      const affectations = projets_ids.map(pid => ({
+        agent_id: agent.id,
+        projet_id: pid,
+        date_debut: new Date()
+      }));
+      await AffectationAgent.bulkCreate(affectations);
     }
 
     // Récupérer l'agent avec ses relations
     const agentWithRelations = await Agent.findByPk(agent.id, {
       include: [
         { model: Fonction, attributes: ['id', 'nom'] },
-        { model: Projet, as: 'projet' }
+        { model: Unite, as: 'unite', attributes: ['id', 'nom', 'sigle'] },
+        { model: Projet, as: 'projet' },
+        { model: Projet, as: 'projetsAffectes', attributes: ['id', 'nom'], through: { attributes: [] } }
       ]
     });
 
@@ -155,16 +180,11 @@ exports.createAgent = async (req, res) => {
     });
   } catch (error) {
     console.error('[CREATE AGENT] ERROR:', error);
-
     let errorMessage = 'Erreur lors de la création de l\'agent';
     if (error.name === 'SequelizeUniqueConstraintError') {
       errorMessage = 'Ce matricule existe déjà';
     }
-
-    res.status(500).json({
-      message: errorMessage,
-      error: error.message
-    });
+    res.status(500).json({ message: errorMessage, error: error.message });
   }
 };
 
@@ -178,7 +198,6 @@ exports.updateAgent = async (req, res) => {
       return res.status(404).json({ message: 'Agent non trouvé' });
     }
 
-    // Capturer les anciennes valeurs AVANT la modification
     const oldValues = {
       matricule: agent.matricule,
       nom: agent.nom,
@@ -189,9 +208,8 @@ exports.updateAgent = async (req, res) => {
       projet_id: agent.projet_id
     };
 
-    const { matricule, nom, prenom, date_naissance, telephone, email, fonction, projet_id, projets } = req.body;
+    const { matricule, nom, prenom, date_naissance, telephone, email, fonction, projet_id, projets_ids, unite_id } = req.body;
 
-    // Helper function for find or create
     const findOrCreateEntity = async (Model, value, field = 'nom') => {
       if (!value || (typeof value === 'string' && value.trim() === '')) return null;
       if (!isNaN(value) && value !== '') return parseInt(value);
@@ -209,7 +227,6 @@ exports.updateAgent = async (req, res) => {
 
     const fonctionId = await findOrCreateEntity(Fonction, fonction) || agent.fonction_id;
 
-    // Mettre à jour l'agent
     await agent.update({
       matricule,
       nom,
@@ -218,9 +235,24 @@ exports.updateAgent = async (req, res) => {
       telephone: telephone || null,
       email: email || null,
       fonction_id: fonctionId,
-      projet_id: projet_id || null,
-      service: req.body.service || null
+      unite_id: unite_id || null,
+      projet_id: projet_id || null
     });
+
+    // Mettre à jour les affectations multi-projets
+    if (projets_ids && Array.isArray(projets_ids)) {
+      // Supprimer les anciennes affectations
+      await AffectationAgent.destroy({ where: { agent_id: agent.id } });
+      // Créer les nouvelles
+      if (projets_ids.length > 0) {
+        const affectations = projets_ids.map(pid => ({
+          agent_id: agent.id,
+          projet_id: pid,
+          date_debut: new Date()
+        }));
+        await AffectationAgent.bulkCreate(affectations);
+      }
+    }
 
     // Calculer les détails des modifications
     const newValues = { matricule, nom, prenom, telephone, email, fonction: fonction || null, projet_id: projet_id || null };
@@ -233,7 +265,7 @@ exports.updateAgent = async (req, res) => {
       }
     });
 
-    // Tracer dans l'historique avec les détails
+    // Tracer dans l'historique
     try {
       await Historique.create({
         type_mouvement: 'agent',
@@ -246,16 +278,13 @@ exports.updateAgent = async (req, res) => {
       console.error('Erreur trace historique (non-bloquant):', histError);
     }
 
-    // Mettre à jour les projets multiples
-    if (projets && Array.isArray(projets)) {
-      await agent.setProjets(projets);
-    }
-
-    // Récupérer l'agent avec ses relations
+    // Récupérer l'agent mis à jour avec ses relations
     const updatedAgent = await Agent.findByPk(agent.id, {
       include: [
         { model: Fonction, attributes: ['id', 'nom'] },
-        { model: Projet, as: 'projet' }
+        { model: Unite, as: 'unite', attributes: ['id', 'nom', 'sigle'] },
+        { model: Projet, as: 'projet' },
+        { model: Projet, as: 'projetsAffectes', attributes: ['id', 'nom'], through: { attributes: [] } }
       ]
     });
 
@@ -277,20 +306,18 @@ exports.deleteAgent = async (req, res) => {
       return res.status(404).json({ message: 'Agent non trouvé' });
     }
 
-    // Nettoyage des références dans les autres tables avant suppression pour éviter les erreurs FK
     const { Affectation, PvReception, Historique } = require('../models');
     
-    // 1. Détacher les affectations de cet agent
+    // Nettoyage des références
     await Affectation.update({ agent_id: null }, { where: { agent_id: req.params.id } });
-    
-    // 2. Détacher les PV de cet agent
     await PvReception.update({ agent_id: null }, { where: { agent_id: req.params.id } });
-
-    // 3. Détacher l'historique
     await Historique.update({ ancien_agent_id: null }, { where: { ancien_agent_id: req.params.id } });
     await Historique.update({ nouvel_agent_id: null }, { where: { nouvel_agent_id: req.params.id } });
+    
+    // Supprimer les affectations multi-projets
+    await AffectationAgent.destroy({ where: { agent_id: req.params.id } });
 
-    // Créer une trace dans l'historique avant de supprimer
+    // Trace historique
     try {
       await Historique.create({
         type_mouvement: 'agent',

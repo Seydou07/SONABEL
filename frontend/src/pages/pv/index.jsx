@@ -23,6 +23,7 @@ import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import PvModal from './PvModal';
 import PvDetailModal from './PvDetailModal';
 import pvService from '../../services/pvService';
+import api from '../../services/api';
 import { cn } from '../../utils/cn';
 
 const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
@@ -55,7 +56,8 @@ const PvPage = ({ user }) => {
   const [modalMode, setModalMode] = useState('add');
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedService, setSelectedService] = useState('ALL');
+  const [unites, setUnites] = useState([]);
+  const [uniteFilter, setUniteFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -63,9 +65,9 @@ const PvPage = ({ user }) => {
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const serviceToFetch = user?.role === 'admin' ? selectedService : (user?.service || 'ALL');
+      const activeUnite = uniteFilter === 'ALL' ? null : uniteFilter;
       const [pvsData, projetsData, agentsData] = await Promise.all([
-        pvService.getAll(serviceToFetch),
+        pvService.getAll({ unite_id: activeUnite }),
         pvService.getProjets(),
         pvService.getAgents()
       ]);
@@ -83,9 +85,19 @@ const PvPage = ({ user }) => {
     }
   };
 
+  const loadUnites = async () => {
+    try {
+      const response = await api.get('/config/unites');
+      setUnites(response.data);
+    } catch (error) {
+      console.error('Erreur chargement unités:', error);
+    }
+  };
+
   useEffect(() => {
     loadAllData();
-  }, [selectedService]);
+    loadUnites();
+  }, [uniteFilter]);
 
   useEffect(() => {
     if (searchTerm.trim() === '') {
@@ -179,17 +191,17 @@ const PvPage = ({ user }) => {
             icon: <AddIcon size={18} />
           }}
           filters={user?.role === 'admin' && (
-            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 px-3 h-11 shadow-sm">
-              <Filter size={16} className="text-slate-400" />
-              <select
-                value={selectedService}
-                onChange={(e) => setSelectedService(e.target.value)}
-                className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
-              >
-                <option value="ALL">TOUS LES SERVICES</option>
-                <option value="SONABEL">SONABEL</option>
-                <option value="PEDCEL">PEDCEL</option>
-              </select>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+                <Filter size={16} className="text-slate-400" />
+                <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
+                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
+                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  {unites.map(u => (
+                    <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
           columns={[
@@ -226,16 +238,6 @@ const PvPage = ({ user }) => {
                     {row.lieu || 'Non spécifié'}
                   </span>
                 </div>
-              )
-            },
-            {
-              field: 'service',
-              headerName: 'Service',
-              width: '110px',
-              renderCell: ({ row }) => (
-                <span className="text-slate-500 dark:text-slate-400 font-medium text-xs">
-                  {row.service || 'SONABEL'}
-                </span>
               )
             },
             {
@@ -330,8 +332,8 @@ const PvPage = ({ user }) => {
           onSave={handleSubmit}
           agents={agents}
           projets={projets}
+          unites={unites}
           user={user}
-          defaultService={selectedService}
         />
       )}
 

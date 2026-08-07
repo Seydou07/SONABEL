@@ -27,6 +27,11 @@ exports.getAll = async (req, res) => {
       }
     }
 
+    const uniteId = req.query.unite_id || (req.uniteFilter ? req.uniteFilter.unite_id : null);
+    if (uniteId && uniteId !== 'ALL' && uniteId !== 'null' && uniteId !== 'undefined') {
+      where.unite_id = uniteId;
+    }
+
     const historiques = await Historique.findAndCountAll({
       where,
       include: [

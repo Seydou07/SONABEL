@@ -10,10 +10,10 @@ export const globalStyles = {
     h3: 'text-lg font-bold tracking-tight',
     
     // Sous-titres de sections
-    sectionTitle: 'text-[10px] font-black uppercase tracking-widest text-slate-400',
+    sectionTitle: 'text-[10px] font-bold uppercase tracking-wider text-slate-400',
     
     // Labels de champs
-    label: 'text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block',
+    label: 'text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 block',
     
     // Valeurs et textes principaux
     value: 'text-base font-medium text-slate-900',
@@ -34,10 +34,10 @@ export const globalStyles = {
     
     // Boutons
     button: {
-      primary: 'px-6 py-2.5 bg-fleet text-white rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-fleet/90 transition-all',
-      secondary: 'px-6 py-2.5 bg-slate-200 text-slate-700 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-slate-300 transition-all',
-      danger: 'px-6 py-2.5 bg-red-600 text-white rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-red-700 transition-all',
-      small: 'px-4 py-2 bg-fleet text-white rounded-lg text-xs font-bold uppercase tracking-widest hover:bg-fleet/90 transition-all'
+      primary: 'px-6 py-2.5 bg-fleet text-white rounded-xl text-[10px] font-bold uppercase tracking-wider hover:bg-fleet/90 transition-all',
+      secondary: 'px-6 py-2.5 bg-slate-200 text-slate-700 rounded-xl text-[10px] font-bold uppercase tracking-wider hover:bg-slate-300 transition-all',
+      danger: 'px-6 py-2.5 bg-red-600 text-white rounded-xl text-[10px] font-bold uppercase tracking-wider hover:bg-red-700 transition-all',
+      small: 'px-4 py-2 bg-fleet text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-fleet/90 transition-all'
     },
     
     // Input fields
@@ -80,8 +80,8 @@ export const globalStyles = {
   
   // Modal styles
   modal: {
-    overlay: 'fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-[99999]',
-    content: 'fixed top-1/2 left-[calc(50%+var(--sidebar-width,0px)/2)] transform -translate-x-1/2 -translate-y-1/2 max-w-3xl w-full bg-white dark:bg-slate-950 rounded-[2rem] shadow-2xl overflow-hidden z-[100000]',
+    overlay: 'fixed inset-0 bg-slate-950/50 backdrop-blur-sm z-[99999]',
+    content: 'fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 max-w-3xl w-full bg-white dark:bg-slate-950 rounded-[2rem] shadow-2xl overflow-hidden z-[100000]',
     header: 'sticky top-0 z-50 bg-fleet text-white px-6 py-5',
     body: 'overflow-y-auto max-h-[60vh] scrollbar-hide p-6 space-y-6',
     footer: 'bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 px-6 py-4'
@@ -92,8 +92,8 @@ export const globalStyles = {
     container: 'w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700',
     logo: 'text-xl font-bold tracking-tight text-slate-900 dark:text-white',
     item: 'flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors',
-    itemActive: 'flex items-center gap-3 px-3 py-2 text-sm font-black bg-fleet/10 text-fleet rounded-lg italic uppercase tracking-tight',
-    sectionTitle: 'text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block'
+    itemActive: 'flex items-center gap-3 px-3 py-2 text-sm font-bold bg-fleet/10 text-fleet rounded-lg uppercase tracking-tight',
+    sectionTitle: 'text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2 block'
   },
   
   // Header styles

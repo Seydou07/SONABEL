@@ -11,7 +11,7 @@ import MaterielsPage from '../pages/materiels';
 import AffectationsPage from '../pages/affectations';
 import MagasinsPage from '../pages/magasins';
 import MarquesPage from '../pages/marques';
-import TypesPage from '../pages/types';
+import UnitesPage from '../pages/unites';
 import PVPage from '../pages/pv';
 import HistoriquePage from '../pages/historique';
 import UtilisateursPage from '../pages/utilisateurs';
@@ -20,6 +20,18 @@ const AppLayout = ({ isAuthenticated, onLogout }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+
+  // Propager la largeur du sidebar au root pour que les portails (modals) y aient accès
+  React.useEffect(() => {
+    const updateSidebarWidth = () => {
+      const width = window.innerWidth < 1024 ? '0px' : (collapsed ? '80px' : '288px');
+      document.documentElement.style.setProperty('--sidebar-width', width);
+    };
+    
+    updateSidebarWidth();
+    window.addEventListener('resize', updateSidebarWidth);
+    return () => window.removeEventListener('resize', updateSidebarWidth);
+  }, [collapsed]);
 
   // Map path to title
   const getPageTitle = (path) => {
@@ -31,6 +43,7 @@ const AppLayout = ({ isAuthenticated, onLogout }) => {
     if (path.includes('/magasins')) return 'Gestion des Magasins';
     if (path.includes('/marques')) return 'Gestion des Marques';
     if (path.includes('/types')) return 'Types de matériel';
+    if (path.includes('/unites')) return 'Gestion des Unités';
     if (path.includes('/pv')) return 'Procès-Verbaux';
     if (path.includes('/historique')) return 'Historique';
     if (path.includes('/utilisateurs')) return 'Utilisateurs & Sécurité';
@@ -42,7 +55,7 @@ const AppLayout = ({ isAuthenticated, onLogout }) => {
 
   return (
     <div 
-      className="flex min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300"
+      className="flex h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300 overflow-hidden"
       style={{ '--sidebar-width': collapsed ? '80px' : '288px' }}
     >
       <Sidebar 
@@ -53,7 +66,7 @@ const AppLayout = ({ isAuthenticated, onLogout }) => {
         userRole={user.role}
       />
 
-      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${collapsed ? 'lg:ml-20' : 'lg:ml-72'}`}>
+      <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-all duration-300 ${collapsed ? 'lg:ml-20' : 'lg:ml-72'}`}>
         <Header 
           pageTitle={getPageTitle(location.pathname)}
           onSidebarToggle={() => {
@@ -67,7 +80,7 @@ const AppLayout = ({ isAuthenticated, onLogout }) => {
           collapsed={collapsed}
         />
 
-        <main className="flex-1 p-1 md:p-2 overflow-x-hidden no-scrollbar">
+        <main className="flex-1 p-1 md:p-2 overflow-y-auto overflow-x-hidden no-scrollbar">
           <div className="h-full w-full">
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -78,7 +91,7 @@ const AppLayout = ({ isAuthenticated, onLogout }) => {
               <Route path="/affectations" element={<AffectationsPage userRole={user.role} />} />
               <Route path="/magasins" element={<MagasinsPage userRole={user.role} />} />
               <Route path="/marques" element={<MarquesPage />} />
-              <Route path="/types" element={<TypesPage />} />
+              <Route path="/unites" element={<UnitesPage userRole={user.role} />} />
               <Route path="/pv" element={<PVPage user={user} />} />
               <Route path="/historique" element={<HistoriquePage />} />
               <Route path="/utilisateurs" element={<UtilisateursPage />} />

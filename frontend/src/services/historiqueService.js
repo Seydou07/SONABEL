@@ -3,9 +3,10 @@ import api from './api';
 
 const historiqueService = {
   // Récupérer tout l'historique
-  getAll: async () => {
-    const response = await api.get('/historique');
-    // Le backend renvoie {data: [...]} donc on retourne response.data.data
+  getAll: async (params = {}) => {
+    let url = '/historique';
+    if (params.unite_id && params.unite_id !== 'ALL') url += `?unite_id=${params.unite_id}`;
+    const response = await api.get(url);
     return response.data.data || response.data;
   },
 

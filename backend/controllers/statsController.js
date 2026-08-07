@@ -7,6 +7,8 @@ exports.getStats = async (req, res) => {
         const nextMonth = new Date();
         nextMonth.setDate(today.getDate() + 30);
 
+        const whereClause = req.projectFilter || {};
+
         const [
             totalAgents,
             totalProjets,
@@ -16,13 +18,19 @@ exports.getStats = async (req, res) => {
             retoursEnRetard,
             activiteRecente
         ] = await Promise.all([
-            Agent.count(),
-            Projet.count(),
-            Materiel.count(),
-            Affectation.count({ where: { statut: 'en_cours' } }),
+            Agent.count({ where: whereClause }),
+            Projet.count({ where: whereClause.projet_id ? { id: whereClause.projet_id } : {} }),
+            Materiel.count({ where: whereClause }),
+            Affectation.count({ 
+                where: { 
+                    ...whereClause,
+                    statut: 'en_cours' 
+                } 
+            }),
             // Projets qui arrivent à terme dans les 30 prochains jours
             Projet.findAll({
                 where: {
+                    ...(whereClause.projet_id ? { id: whereClause.projet_id } : {}),
                     statut: 'en_cours',
                     date_fin: {
                         [Op.lte]: nextMonth.toISOString().split('T')[0]
@@ -35,6 +43,7 @@ exports.getStats = async (req, res) => {
             // Matériels en retard de retour
             Affectation.findAll({
                 where: {
+                    ...whereClause,
                     statut: 'en_cours',
                     date_retour: {
                         [Op.not]: null,
@@ -51,6 +60,7 @@ exports.getStats = async (req, res) => {
             }),
             // Activité récente (5 derniers événements)
             Historique.findAll({
+                where: whereClause,
                 include: [
                     { model: Materiel, attributes: ['id', 'libelle', 'numero_serie'] },
                     { model: Agent, as: 'ancienAgent', attributes: ['id', 'nom', 'prenom'] },

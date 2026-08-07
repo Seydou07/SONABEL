@@ -1,9 +1,18 @@
 // services/api.js
 import axios from 'axios';
 
-const API_URL = process.env.REACT_APP_API_URL 
-  ? `${process.env.REACT_APP_API_URL}/api` 
-  : (window.location.hostname === 'localhost' ? 'http://localhost:3001/api' : '/api');
+const isLocalhost = Boolean(
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '[::1]' ||
+  window.location.hostname === '127.0.0.1' ||
+  window.location.hostname.match(/^192\.168\./) ||
+  window.location.hostname.match(/^172\.16\./) ||
+  window.location.hostname.match(/^10\./)
+);
+
+const API_URL = (process.env.REACT_APP_API_URL && process.env.REACT_APP_API_URL.trim() !== '') 
+  ? `${process.env.REACT_APP_API_URL.replace(/\/$/, '')}/api` 
+  : (isLocalhost ? `http://${window.location.hostname}:3000/api` : '/api');
 
 console.log('Backend API Base URL:', API_URL);
 

@@ -34,8 +34,16 @@ const User = sequelize.define('User', {
     type: DataTypes.BOOLEAN,
     defaultValue: true
   },
-  service: {
-    type: DataTypes.STRING(100),
+  projet_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: 'projets',
+      key: 'id'
+    }
+  },
+  unite_id: {
+    type: DataTypes.INTEGER,
     allowNull: true
   }
 }, {

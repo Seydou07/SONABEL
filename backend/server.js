@@ -18,11 +18,11 @@ const statsRoutes = require('./routes/statsRoutes');
 const userRoutes = require('./routes/userRoutes');
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(cors({
-  origin: process.env.FRONTEND_URL || '*',
+  origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
@@ -41,10 +41,6 @@ app.use((req, res, next) => {
 // Dossier static pour les uploads
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
-// Route de test
-app.get('/', (req, res) => {
-  res.json({ message: 'API Gestion Matériel - Bienvenue !' });
-});
 
 // Routes API
 app.use('/api/auth', authRoutes);
@@ -58,12 +54,19 @@ app.use('/api/historique', historiqueRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/users', userRoutes);
 
-// Gestion des routes non trouvées
-app.use('*', (req, res) => {
-  res.status(404).json({
-    message: 'Route non trouvée',
-    path: req.originalUrl
-  });
+// Sert les fichiers statiques du dossier build du frontend
+app.use(express.static(path.join(__dirname, '../frontend/build')));
+
+// Redirige toutes les autres requêtes vers l'index.html du frontend (pour le routing React)
+app.get('*', (req, res) => {
+  if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads')) {
+    res.sendFile(path.join(__dirname, '../frontend/build', 'index.html'));
+  } else {
+    res.status(404).json({
+      message: 'Route API non trouvée',
+      path: req.originalUrl
+    });
+  }
 });
 
 // Synchronisation avec la base de données

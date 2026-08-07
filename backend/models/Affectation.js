@@ -73,6 +73,10 @@ const Affectation = sequelize.define('Affectation', {
   },
   created_by: {
     type: DataTypes.STRING(50)
+  },
+  unite_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
   }
 }, {
   tableName: 'affectations',

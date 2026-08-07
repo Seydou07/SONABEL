@@ -53,7 +53,7 @@ router.post('/', async (req, res) => {
             nom,
             prenom,
             role: role || 'user',
-            service: req.body.service || null
+            projet_id: req.body.projet_id || null
         });
 
         res.status(201).json({
@@ -64,7 +64,7 @@ router.post('/', async (req, res) => {
             prenom: user.prenom,
             role: user.role,
             actif: user.actif,
-            service: user.service
+            projet_id: user.projet_id
         });
     } catch (error) {
         console.error('Erreur création utilisateur:', error);
@@ -78,9 +78,9 @@ router.put('/:id', async (req, res) => {
         const user = await User.findByPk(req.params.id);
         if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé' });
 
-        const { username, password, email, nom, prenom, role, actif, service } = req.body;
+        const { username, password, email, nom, prenom, role, actif, projet_id } = req.body;
 
-        const updateData = { username, email, nom, prenom, role, actif, service };
+        const updateData = { username, email, nom, prenom, role, actif, projet_id };
         if (password && password.trim() !== '') {
             updateData.password = await bcrypt.hash(password, 10);
         }
@@ -95,7 +95,7 @@ router.put('/:id', async (req, res) => {
             prenom: user.prenom,
             role: user.role,
             actif: user.actif,
-            service: user.service
+            projet_id: user.projet_id
         });
     } catch (error) {
         console.error('Erreur modification utilisateur:', error);

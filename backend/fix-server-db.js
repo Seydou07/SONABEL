@@ -15,6 +15,13 @@ async function fixDatabase() {
     console.log('✅ Connexion réussie.');
     await connection.execute('SET FOREIGN_KEY_CHECKS = 0');
 
+    // 0. Table users
+    console.log('--- Table users ---');
+    try {
+      await connection.execute('ALTER TABLE users ADD COLUMN projet_id INT NULL');
+      console.log('✅ Colonne projet_id ajoutée à users');
+    } catch (e) { console.log('ℹ️ users.projet_id existe déjà ou erreur mineure'); }
+
     // 1. Table agents
     console.log('--- Table agents ---');
     try {

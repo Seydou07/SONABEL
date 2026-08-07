@@ -91,7 +91,7 @@ export const DataTable = ({
                     key={s}
                     onClick={() => onServiceFilterChange(s)}
                     className={cn(
-                      "px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition-all",
+                      "px-3 py-1.5 rounded-lg text-[10px] font-bold tracking-wider uppercase transition-all",
                       serviceFilter === s 
                         ? "bg-white dark:bg-slate-700 text-fleet shadow-sm" 
                         : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
@@ -118,7 +118,7 @@ export const DataTable = ({
             {primaryAction && (
               <button
                 onClick={primaryAction.onClick}
-                className="h-11 px-6 rounded-xl bg-fleet text-white text-xs font-black uppercase tracking-widest hover:bg-fleet-dark hover:shadow-lg hover:shadow-fleet/20 transition-all active:scale-95 flex items-center gap-2 group"
+                className="h-11 px-6 rounded-xl bg-fleet text-white text-xs font-bold uppercase tracking-wider hover:bg-fleet-dark hover:shadow-lg hover:shadow-fleet/20 transition-all active:scale-95 flex items-center gap-2 group"
               >
                 {primaryAction.icon || <Plus size={16} className="group-hover:rotate-90 transition-transform duration-300" />}
                 {primaryAction.label}
@@ -136,7 +136,7 @@ export const DataTable = ({
                 <th 
                   key={idx}
                   className={cn(
-                    "px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-500/80 select-none",
+                    "px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500/80 select-none",
                     col.headerClassName
                   )}
                   style={{ width: col.width }}
@@ -185,7 +185,7 @@ export const DataTable = ({
       {pagination && data.length > 0 && (
         <div className="flex flex-col sm:flex-row justify-between items-center px-6 py-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800/80 gap-4">
           <div className="flex items-center gap-3">
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Afficher :</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Afficher :</span>
             <select 
               value={rowsPerPage} 
               onChange={(e) => onRowsPerPageChange && onRowsPerPageChange(parseInt(e.target.value))}
@@ -198,8 +198,8 @@ export const DataTable = ({
           </div>
 
           <div className="flex items-center gap-5">
-            <span className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">
-              Page <span className="text-slate-900 dark:text-white font-black">{currentPage + 1}</span> sur <span className="text-slate-900 dark:text-white font-black">{totalPages || 1}</span>
+            <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+              Page <span className="text-slate-900 dark:text-white font-bold">{currentPage + 1}</span> sur <span className="text-slate-900 dark:text-white font-bold">{totalPages || 1}</span>
             </span>
             
             <div className="flex items-center gap-1">

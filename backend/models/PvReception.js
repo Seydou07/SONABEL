@@ -48,10 +48,10 @@ const PvReception = sequelize.define('PvReception', {
     type: DataTypes.STRING(255),
     allowNull: true
   },
-  service: {
-    type: DataTypes.STRING(100),
+  unite_id: {
+    type: DataTypes.INTEGER,
     allowNull: true
-  }
+  },
 }, {
   tableName: 'pv_reception',
   timestamps: true,

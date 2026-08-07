@@ -6,11 +6,11 @@ const badgeVariants = {
   secondary: "border-transparent bg-slate-100 text-slate-900 hover:bg-slate-100/80 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-800/80",
   destructive: "border-transparent bg-rose-500 text-slate-50 hover:bg-rose-500/80 dark:bg-rose-900 dark:text-slate-50 dark:hover:bg-rose-900/80",
   outline: "text-slate-950 dark:text-slate-50",
-  fleet: "bg-white/10 text-white uppercase font-black text-[10px] tracking-widest px-2 py-0.5 rounded",
-  status_success: "bg-emerald-500/10 text-emerald-500 uppercase font-black text-[10px] tracking-widest px-2 py-0.5 rounded border border-emerald-500/20",
-  status_danger: "bg-rose-500/10 text-rose-500 uppercase font-black text-[10px] tracking-widest px-2 py-0.5 rounded border border-rose-500/20",
-  status_warning: "bg-amber-500/10 text-amber-500 uppercase font-black text-[10px] tracking-widest px-2 py-0.5 rounded border border-amber-500/20",
-  status_info: "bg-fleet/10 text-fleet uppercase font-black text-[10px] tracking-widest px-2 py-0.5 rounded border border-fleet/20",
+  fleet: "bg-white/10 text-white uppercase font-bold text-[10px] tracking-wider px-2 py-0.5 rounded",
+  status_success: "bg-emerald-500/10 text-emerald-500 uppercase font-bold text-[10px] tracking-wider px-2 py-0.5 rounded border border-emerald-500/20",
+  status_danger: "bg-rose-500/10 text-rose-500 uppercase font-bold text-[10px] tracking-wider px-2 py-0.5 rounded border border-rose-500/20",
+  status_warning: "bg-amber-500/10 text-amber-500 uppercase font-bold text-[10px] tracking-wider px-2 py-0.5 rounded border border-amber-500/20",
+  status_info: "bg-fleet/10 text-fleet uppercase font-bold text-[10px] tracking-wider px-2 py-0.5 rounded border border-fleet/20",
 }
 
 function Badge({

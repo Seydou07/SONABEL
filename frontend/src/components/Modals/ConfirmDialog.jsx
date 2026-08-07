@@ -26,14 +26,14 @@ const ConfirmDialog = ({
       <Button
         onClick={onCancel}
         variant="outline"
-        className="font-black uppercase tracking-widest text-[10px] rounded-xl"
+        className="font-bold uppercase tracking-wider text-[10px] rounded-xl"
       >
         {cancelText}
       </Button>
       <Button
         onClick={onConfirm}
         variant={variant === 'danger' ? 'destructive' : 'fleet'}
-        className="font-black uppercase tracking-widest text-[10px] rounded-xl"
+        className="font-bold uppercase tracking-wider text-[10px] rounded-xl"
       >
         {confirmText}
       </Button>

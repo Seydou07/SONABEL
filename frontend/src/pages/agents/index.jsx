@@ -71,6 +71,8 @@ const AgentsPage = ({ userRole }) => {
 
   const [fonctions, setFonctions] = useState([]);
 
+  const [unites, setUnites] = useState([]);
+
   const [projets, setProjets] = useState([]);
 
   const [loading, setLoading] = useState(false);
@@ -84,7 +86,7 @@ const AgentsPage = ({ userRole }) => {
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [serviceFilter, setServiceFilter] = useState('ALL');
+  const [uniteFilter, setUniteFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
 
 
@@ -100,8 +102,8 @@ const AgentsPage = ({ userRole }) => {
     setLoading(true);
 
     try {
-      const activeService = serviceFilter === 'ALL' ? null : serviceFilter;
-      const data = await agentService.getAll(activeService);
+      const activeUnite = uniteFilter === 'ALL' ? null : uniteFilter;
+      const data = await agentService.getAll(null, activeUnite);
 
       setAgents(data);
 
@@ -137,6 +139,22 @@ const AgentsPage = ({ userRole }) => {
 
   };
 
+  const loadUnites = async () => {
+
+    try {
+
+      const response = await api.get('/config/unites');
+
+      setUnites(response.data);
+
+    } catch (error) {
+
+      console.error('Erreur chargement unités:', error);
+
+    }
+
+  };
+
 
 
   const loadProjets = async () => {
@@ -160,8 +178,9 @@ const AgentsPage = ({ userRole }) => {
   useEffect(() => {
     loadAgents();
     loadFonctions();
+    loadUnites();
     loadProjets();
-  }, [serviceFilter]);
+  }, [uniteFilter]);
 
 
 
@@ -302,12 +321,11 @@ const AgentsPage = ({ userRole }) => {
         { header: 'MATRICULE', key: 'matricule', width: 15 },
         { header: 'NOM', key: 'nom', width: 20 },
         { header: 'PRÉNOM', key: 'prenom', width: 20 },
-        { header: 'SERVICE', key: 'service', width: 20 },
         { header: 'FONCTION', key: 'fonction', width: 25 },
         { header: 'PROJET ACTUEL', key: 'projet', width: 25 },
         { header: 'TÉLÉPHONE', key: 'telephone', width: 15 },
         { header: 'EMAIL', key: 'email', width: 30 },
-        { header: 'DATE NAISSANCE', key: 'date_n', width: 15 },
+        { header: 'UNITÉ', key: 'unite', width: 20 },
         { header: 'MATÉRIEL EN POSSESSION', key: 'materiel', width: 40 }
       ];
 
@@ -333,12 +351,13 @@ const AgentsPage = ({ userRole }) => {
           matricule: agent.matricule || '—',
           nom: agent.nom || '—',
           prenom: agent.prenom || '—',
-          service: agent.service || '—',
+          unite: agent.unite?.sigle || agent.unite?.nom || '—',
           fonction: agent.Fonction?.nom || agent.fonction || '—',
-          projet: agent.projet?.nom || '—',
+          projet: (agent.projetsAffectes && agent.projetsAffectes.length > 0) 
+            ? agent.projetsAffectes.map(p => p.nom).join(', ') 
+            : (agent.projet?.nom || '—'),
           telephone: agent.telephone || '—',
           email: agent.email || '—',
-          date_n: agent.date_naissance ? new Date(agent.date_naissance).toLocaleDateString('fr-FR') : '—',
           materiel: matList || 'Aucun'
         });
         row.height = 25;
@@ -445,12 +464,6 @@ const AgentsPage = ({ userRole }) => {
       }
     },
     {
-      field: 'service',
-      headerName: 'Service',
-      width: 150,
-      renderCell: (params) => params.row.service || '—'
-    },
-    {
       field: 'telephone',
       headerName: 'Téléphone',
       width: 130,
@@ -516,17 +529,17 @@ const AgentsPage = ({ userRole }) => {
             onClick: handleExport
           }}
           filters={userRole === 'admin' && (
-            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 px-3 h-11 shadow-sm">
-              <Filter size={16} className="text-slate-400" />
-              <select
-                value={serviceFilter}
-                onChange={(e) => setServiceFilter(e.target.value)}
-                className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
-              >
-                <option value="ALL">TOUS LES SERVICES</option>
-                <option value="SONABEL">SONABEL</option>
-                <option value="PEDCEL">PEDCEL</option>
-              </select>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+                <Filter size={16} className="text-slate-400" />
+                <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
+                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer">
+                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  {unites.map(u => (
+                    <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
           columns={[
@@ -534,7 +547,7 @@ const AgentsPage = ({ userRole }) => {
               field: 'matricule',
               headerName: 'Matricule',
               renderCell: ({ row }) => (
-                <span className="text-[11px] font-black text-slate-500 bg-slate-100 dark:bg-slate-800/50 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                <span className="text-[11px] font-bold text-slate-500 bg-slate-100 dark:bg-slate-800/50 px-2 py-0.5 rounded-md uppercase tracking-wider">
                   {row.matricule || '—'}
                 </span>
               )
@@ -558,23 +571,37 @@ const AgentsPage = ({ userRole }) => {
               )
             },
             {
-              field: 'service',
-              headerName: 'Service',
+              field: 'unite',
+              headerName: 'Unité',
               renderCell: ({ row }) => (
-                <span className="text-slate-500 dark:text-slate-400 font-medium">
-                  {row.service || '—'}
+                <span className="text-[11px] font-bold text-slate-800 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md uppercase tracking-tight">
+                  {row.unite?.sigle || row.unite?.nom || '—'}
                 </span>
               )
             },
             {
               field: 'projet',
-              headerName: 'Projet Actuel',
+              headerName: 'Projets',
               renderCell: ({ row }) => {
-                const projetNom = row.projet?.nom || row.projet_nom;
-                return projetNom ? (
-                  <span className="text-slate-900 dark:text-white font-bold">{projetNom}</span>
+                const projetsAffectes = row.projetsAffectes || [];
+                const projetLegacy = row.projet?.nom || row.projet_nom;
+                
+                if (projetsAffectes.length > 0) {
+                  return (
+                    <div className="flex flex-col gap-1.5 max-h-[120px] overflow-y-auto no-scrollbar">
+                      {projetsAffectes.map(p => (
+                        <div key={p.id} className="font-bold text-slate-800 dark:text-slate-200 uppercase text-[11px] leading-tight border-b border-slate-50 pb-1 last:border-0">
+                          {p.nom}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                }
+                
+                return projetLegacy ? (
+                  <span className="text-slate-800 dark:text-slate-200 font-bold text-[11px] uppercase">{projetLegacy}</span>
                 ) : (
-                  <span className="text-slate-300 italic text-sm">Non affecté</span>
+                  <span className="text-slate-300 italic text-[11px]">Non affecté</span>
                 );
               }
             },
@@ -648,6 +675,7 @@ const AgentsPage = ({ userRole }) => {
           mode={modalMode}
           initialData={selectedAgent}
           fonctions={fonctions}
+          unites={unites}
           projets={projets}
           onSave={handleSubmit}
         />

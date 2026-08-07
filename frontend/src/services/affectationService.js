@@ -10,10 +10,16 @@ const cleanSequelizeData = (data) => {
 };
 
 const affectationService = {
-  getAll: async (service = null) => {
-    const url = service ? `/affectations?service=${service}` : '/affectations';
+  getAll: async (params = {}) => {
+    const { projet_id, localisation_id, unite_id } = params;
+    let url = '/affectations';
+    const queryParams = new URLSearchParams();
+    if (projet_id && projet_id !== 'ALL') queryParams.append('projet_id', projet_id);
+    if (localisation_id) queryParams.append('localisation_id', localisation_id);
+    if (unite_id && unite_id !== 'ALL') queryParams.append('unite_id', unite_id);
+    if (queryParams.toString()) url += `?${queryParams.toString()}`;
     const response = await api.get(url);
-    return cleanSequelizeData(response.data);
+    return response.data;
   },
 
   getById: async (id) => {

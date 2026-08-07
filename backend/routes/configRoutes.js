@@ -1,7 +1,7 @@
 // routes/configRoutes.js
 const express = require('express');
 const router = express.Router();
-const { protect, admin } = require('../middleware/authMiddleware');
+const { protect, admin, filterByUnite } = require('../middleware/authMiddleware');
 
 // Importer tous les contrôleurs de configuration
 const fonctionController = require('../controllers/fonctionController');
@@ -9,6 +9,7 @@ const marqueController = require('../controllers/marqueController');
 const typeMaterielController = require('../controllers/typeMaterielController');
 const localisationController = require('../controllers/localisationController');
 const etatMaterielController = require('../controllers/etatMaterielController');
+const uniteController = require('../controllers/uniteController');
 
 // En développement, on laisse ces routes accessibles sans auth
 const isProd = process.env.NODE_ENV === 'production';
@@ -71,7 +72,7 @@ router.delete(
 );
 
 // Routes pour Localisations
-router.get('/localisations', isProd ? protect : (req, res, next) => next(), localisationController.getAll);
+router.get('/localisations', isProd ? protect : (req, res, next) => next(), filterByUnite, localisationController.getAll);
 router.get('/localisations/:id', isProd ? protect : (req, res, next) => next(), localisationController.getById);
 router.post(
   '/localisations',
@@ -106,6 +107,25 @@ router.delete(
   '/etats-materiel/:id',
   protect, admin,
   etatMaterielController.delete
+);
+
+// Routes pour Unités
+router.get('/unites', isProd ? protect : (req, res, next) => next(), uniteController.getAll);
+router.get('/unites/:id', isProd ? protect : (req, res, next) => next(), uniteController.getById);
+router.post(
+  '/unites',
+  ...(isProd ? [protect, admin] : []),
+  uniteController.create
+);
+router.put(
+  '/unites/:id',
+  ...(isProd ? [protect, admin] : []),
+  uniteController.update
+);
+router.delete(
+  '/unites/:id',
+  protect, admin,
+  uniteController.delete
 );
 
 module.exports = router;

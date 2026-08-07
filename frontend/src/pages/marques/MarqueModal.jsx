@@ -1,16 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import FormModal from '../../components/Modals/FormModal';
 import ModernModal from '../../components/ModernModal';
+import { cn } from '../../utils/cn';
 import { Badge } from '../../components/ui/Badge';
-import { Building2, Globe, Link, CheckCircle, Tag } from 'lucide-react';
+import { Building2, Tag } from 'lucide-react';
+import { labelClass, inputClass, Card, SectionTitle, textareaClass, DetailCard, Row, FermerButton } from '../../components/form/FormFields';
 
 const InfoRow = ({ label, value, icon: Icon }) => (
   <div className="flex justify-between items-center py-2 group text-slate-400 group-hover:text-fleet transition-colors">
     <div className="flex items-center gap-2">
       {Icon && <Icon size={14} className="text-slate-400" />}
-      <span className="text-[10px] font-black uppercase tracking-widest">{label}</span>
+      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
     </div>
-    <span className="text-sm font-black text-slate-900 uppercase tracking-tighter italic">{value || '—'}</span>
+    <span className="text-sm font-semibold text-slate-900 uppercase tracking-tight italic">{value || '—'}</span>
   </div>
 );
 
@@ -18,9 +20,7 @@ const MarqueModal = ({ open, onClose, initialData, mode, onSave }) => {
   const [formData, setFormData] = useState({
     nom: '',
     description: '',
-    site_web: '',
-    pays_origine: '',
-    statut: 'active'
+    type: ''
   });
 
   const [errors, setErrors] = useState({});
@@ -30,17 +30,13 @@ const MarqueModal = ({ open, onClose, initialData, mode, onSave }) => {
       setFormData({
         nom: initialData.nom || '',
         description: initialData.description || '',
-        site_web: initialData.site_web || '',
-        pays_origine: initialData.pays_origine || '',
-        statut: initialData.statut || 'active'
+        type: initialData.type || ''
       });
     } else {
       setFormData({
         nom: '',
         description: '',
-        site_web: '',
-        pays_origine: '',
-        statut: 'active'
+        type: ''
       });
     }
     setErrors({});
@@ -66,110 +62,124 @@ const MarqueModal = ({ open, onClose, initialData, mode, onSave }) => {
     if (onSave) await onSave(formData);
     onClose();
   };
-
   if (mode === 'view') {
     return (
-      <ModernModal
-        open={open}
-        onClose={onClose}
-        title="Détails de la Marque"
-        icon={Tag}
-        maxWidth="xl"
+      <ModernModal open={open} onClose={onClose} title="FICHE MARQUE" icon={Tag} maxWidth="4xl"
+        actions={<FermerButton onClick={onClose} />}
       >
         <div className="space-y-6">
-          <div className="p-6 bg-white rounded-[2rem] border border-slate-100 shadow-sm flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-fleet">
-                <Building2 size={24} />
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-6 p-6">
+              <div className="w-24 h-24 rounded-2xl bg-fleet/10 border-2 border-fleet/20 flex items-center justify-center shrink-0">
+                <Building2 size={36} className="text-fleet" />
               </div>
-              <div>
-                <h3 className="text-lg font-black text-slate-900 uppercase tracking-wide italic">{formData.nom}</h3>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{formData.pays_origine || 'Origine non définie'}</p>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">Désignation de la Marque</p>
+                <h3 className="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight leading-tight">
+                  {formData.nom || '—'}
+                </h3>
+                {formData.type && (
+                  <Badge className="mt-4 h-8 text-xs font-bold uppercase tracking-wider bg-fleet/10 text-fleet border border-fleet/20 px-4 rounded-lg">
+                    {formData.type}
+                  </Badge>
+                )}
               </div>
             </div>
-            <Badge variant={formData.statut === 'active' ? 'status_success' : 'status_danger'}>
-              {formData.statut?.toUpperCase()}
-            </Badge>
           </div>
 
-          <div className="p-6 bg-white rounded-[2rem] border border-slate-100 shadow-sm">
-            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-4 flex items-center gap-2">
-              <div className="w-1 h-3 bg-fleet rounded-full" /> Informations
-            </h4>
-            <div className="divide-y divide-slate-50">
-              <InfoRow label="Site Web" value={formData.site_web} icon={Globe} />
-              <InfoRow label="Pays" value={formData.pays_origine} icon={Globe} />
-            </div>
-            {formData.description && (
-              <div className="mt-4 pt-4 border-t border-slate-50">
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Description</p>
-                <p className="text-sm font-medium text-slate-700 leading-relaxed italic">{formData.description}</p>
+          <DetailCard title="Informations">
+            <div className="px-6 py-3 grid grid-cols-1 md:grid-cols-2 gap-x-14">
+              <div>
+                <Row label="Type" value={formData.type} />
               </div>
-            )}
-          </div>
+            </div>
+          </DetailCard>
+
+          <DetailCard title="Description">
+            <div className="px-6 py-5">
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+                {formData.description || "Aucune description."}
+              </p>
+            </div>
+          </DetailCard>
         </div>
       </ModernModal>
     );
   }
 
   return (
-    <FormModal
+    <ModernModal
       open={open}
       onClose={onClose}
-      title={mode === 'add' ? 'Ajouter une Marque' : 'Modifier la Marque'}
-      onSubmit={handleSubmit}
+      title="FICHE MARQUE"
       icon={Tag}
-      maxWidth="lg"
+      maxWidth="4xl"
+      className="max-h-[96vh]"
+      actions={
+        <>
+          <button
+            onClick={onClose}
+            type="button"
+            className="h-10 px-8 text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600 transition-colors"
+          >
+            ANNULER
+          </button>
+          <button
+            onClick={handleSubmit}
+            type="button"
+            className="h-10 px-12 bg-fleet text-white rounded-xl text-[10px] font-bold uppercase tracking-wider shadow-xl shadow-fleet/20 hover:scale-[1.02] active:scale-95 transition-all"
+          >
+            ENREGISTRER
+          </button>
+        </>
+      }
     >
-      <div className="space-y-4">
-        <div>
-          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Nom *</label>
-          <input
-            type="text"
-            name="nom"
-            value={formData.nom}
-            onChange={handleChange}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20"
-            placeholder="Ex: DELL, HP, CISCO"
-          />
-          {errors.nom && <p className="text-red-500 text-[10px] font-bold mt-1">{errors.nom}</p>}
-        </div>
-        <div>
-          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Pays d'origine</label>
-          <input
-            type="text"
-            name="pays_origine"
-            value={formData.pays_origine}
-            onChange={handleChange}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20"
-            placeholder="Ex: USA, France"
-          />
-        </div>
-        <div>
-          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Site Web</label>
-          <input
-            type="text"
-            name="site_web"
-            value={formData.site_web}
-            onChange={handleChange}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-fleet/20"
-            placeholder="https://example.com"
-          />
-        </div>
-        <div>
-          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block">Description</label>
-          <textarea
-            name="description"
-            value={formData.description}
-            onChange={handleChange}
-            rows={3}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-sm font-bold resize-none focus:outline-none focus:ring-2 focus:ring-fleet/20"
-            placeholder="Description optionnelle..."
-          />
+      <div className="p-2 space-y-5">
+        <div className="grid grid-cols-1 gap-6 items-start">
+          {/* ═══════════ 1. IDENTITÉ ═══════════ */}
+          <Card>
+            <SectionTitle>Identité</SectionTitle>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="group">
+                <label className={labelClass}>Nom de la Marque *</label>
+                <div className="relative">
+                  <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-fleet transition-colors" size={16} />
+                  <input type="text" name="nom" value={formData.nom} onChange={handleChange}
+                    className={cn(inputClass(errors.nom), "pl-10")}
+                    placeholder="Ex: DELL, HP, CISCO..." />
+                </div>
+                {errors.nom && <p className="text-rose-500 text-[9px] font-bold mt-2 uppercase ml-1">{errors.nom}</p>}
+              </div>
+
+              <div className="group">
+                <label className={labelClass}>Type</label>
+                <div className="relative">
+                  <Tag className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={16} />
+                  <input type="text" name="type" value={formData.type} onChange={handleChange}
+                    className={cn(inputClass(false), "pl-10")}
+                    placeholder="Ex: INFORMATIQUE, BUREAU..." />
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          {/* ═══════════ 2. DESCRIPTION ═══════════ */}
+          <Card>
+            <SectionTitle>Description</SectionTitle>
+            <div className="space-y-4">
+              <div className="group">
+                <label className={labelClass}>Description</label>
+                <textarea name="description" value={formData.description} onChange={handleChange} rows={5}
+                  className={textareaClass}
+                  placeholder="Description..." />
+              </div>
+            </div>
+          </Card>
         </div>
       </div>
-    </FormModal>
+    </ModernModal>
   );
 };
 
 export default MarqueModal;
+

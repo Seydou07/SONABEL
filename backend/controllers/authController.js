@@ -28,12 +28,12 @@ exports.register = async (req, res) => {
       nom,
       prenom,
       role: role || 'user',
-      service: req.body.service || null
+      projet_id: req.body.projet_id || null
     });
 
     // Générer le token
     const token = jwt.sign(
-      { id: user.id, username: user.username, role: user.role, service: user.service },
+      { id: user.id, username: user.username, role: user.role, projet_id: user.projet_id },
       JWT_SECRET,
       { expiresIn: '24h' }
     );
@@ -76,7 +76,7 @@ exports.login = async (req, res) => {
 
     // Générer le token
     const token = jwt.sign(
-      { id: user.id, username: user.username, role: user.role, service: user.service },
+      { id: user.id, username: user.username, role: user.role, projet_id: user.projet_id },
       JWT_SECRET,
       { expiresIn: '24h' }
     );

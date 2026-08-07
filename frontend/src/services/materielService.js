@@ -2,10 +2,16 @@
 import api from './api';
 
 const materielService = {
-  // Récupérer tous les matériels
-  getAll: async (service = null) => {
-    const url = service ? `/materiels?service=${service}` : '/materiels';
-    const response = await api.get(url);
+  getAll: async (params = {}) => {
+    const { projet_id, localisation_id, unite_id } = params;
+    let url = '/materiels?';
+    if (projet_id && projet_id !== 'ALL') url += `projet_id=${projet_id}&`;
+    if (localisation_id && localisation_id !== 'ALL') url += `localisation_id=${localisation_id}&`;
+    if (unite_id && unite_id !== 'ALL') url += `unite_id=${unite_id}&`;
+    
+    // Nettoyer l'URL (enlever le dernier & ou ?)
+    const finalUrl = url.endsWith('&') || url.endsWith('?') ? url.slice(0, -1) : url;
+    const response = await api.get(finalUrl);
     return response.data;
   },
 

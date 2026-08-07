@@ -15,10 +15,12 @@ import {
   Filter
 } from 'lucide-react';
 
-import { DataTable } from '../../components';
-import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import MagasinModal from './MagasinModal';
 import magasinService from '../../services/magasinService';
+import materielService from '../../services/materielService';
+import { DataTable } from '../../components';
+import ConfirmDialog from '../../components/Modals/ConfirmDialog';
+import api from '../../services/api';
 
 const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
   const variants = {
@@ -47,48 +49,66 @@ const MagasinsPage = ({ userRole }) => {
   const [modalMode, setModalMode] = useState('add');
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [searchTerm, setSearchTerm] = useState('');
-  const [serviceFilter, setServiceFilter] = useState('ALL');
+  const [magasinFilter, setMagasinFilter] = useState('ALL');
+  const [unites, setUnites] = useState([]);
+  const [uniteFilter, setUniteFilter] = useState('ALL');
   const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
-  const loadMagasins = async () => {
+  const loadData = async () => {
     setLoading(true);
     try {
-      const activeService = serviceFilter === 'ALL' ? null : serviceFilter;
-      const response = await magasinService.getAll(activeService);
+      const activeUnite = uniteFilter === 'ALL' ? null : uniteFilter;
+      const response = await magasinService.getAll({ unite_id: activeUnite });
       const data = Array.isArray(response) ? response : [];
       setMagasins(data);
-      setFilteredMagasins(data);
     } catch (error) {
       console.error('Erreur magasins:', error);
       showSnackbar('Erreur lors du chargement', 'error');
       setMagasins([]);
-      setFilteredMagasins([]);
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    loadMagasins();
-  }, [serviceFilter]);
+  const loadUnites = async () => {
+    try {
+      const response = await api.get('/config/unites');
+      setUnites(response.data);
+    } catch (error) {
+      console.error('Erreur chargement unités:', error);
+    }
+  };
 
   useEffect(() => {
-    if (searchTerm.trim() === '') {
-      setFilteredMagasins(magasins);
-    } else {
-      const filtered = magasins.filter(m =>
-        m.nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        m.adresse?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        m.ville?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        m.pays?.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-      setFilteredMagasins(filtered);
-      setPage(0);
+    loadData();
+    loadUnites();
+  }, [uniteFilter]);
+
+  useEffect(() => {
+    let result = [...magasins];
+
+    // 1. Filtrer par Magasin (Dropdown)
+    if (magasinFilter !== 'ALL') {
+      result = result.filter(m => String(m.id) === String(magasinFilter));
     }
-  }, [searchTerm, magasins]);
+
+    // 2. Filtrer par Recherche (SearchTerm)
+    if (searchTerm.trim() !== '') {
+      const s = searchTerm.toLowerCase();
+      result = result.filter(m =>
+        m.nom?.toLowerCase().includes(s) ||
+        m.adresse?.toLowerCase().includes(s) ||
+        m.ville?.toLowerCase().includes(s) ||
+        m.pays?.toLowerCase().includes(s)
+      );
+    }
+
+    setFilteredMagasins(result);
+    setPage(0);
+  }, [searchTerm, magasinFilter, magasins]);
 
   const showSnackbar = (message, severity = 'success') => {
     setSnackbar({ open: true, message, severity });
@@ -115,7 +135,7 @@ const MagasinsPage = ({ userRole }) => {
         showSnackbar('Magasin modifié avec succès');
       }
       handleCloseModal();
-      loadMagasins();
+      loadData();
     } catch (error) {
       showSnackbar('Une erreur est survenue', 'error');
     }
@@ -137,17 +157,27 @@ const MagasinsPage = ({ userRole }) => {
             onClick: () => handleOpenModal('add')
           }}
           filters={userRole === 'admin' && (
-            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 px-3 h-11 shadow-sm">
-              <Filter size={16} className="text-slate-400" />
-              <select
-                value={serviceFilter}
-                onChange={(e) => setServiceFilter(e.target.value)}
-                className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
-              >
-                <option value="ALL">TOUS LES SERVICES</option>
-                <option value="SONABEL">SONABEL</option>
-                <option value="PEDCEL">PEDCEL</option>
-              </select>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+                <Filter size={16} className="text-slate-400" />
+                <select value={magasinFilter} onChange={(e) => setMagasinFilter(e.target.value)}
+                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
+                  <option value="ALL">TOUS LES MAGASINS</option>
+                  {magasins.map(m => (
+                    <option key={m.id} value={m.id}>{m.nom}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 rounded-xl border-2 border-slate-900 dark:border-slate-600 px-3 h-11 shadow-sm">
+                <Filter size={16} className="text-slate-400" />
+                <select value={uniteFilter} onChange={(e) => setUniteFilter(e.target.value)}
+                  className="bg-transparent text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 outline-none cursor-pointer pr-4">
+                  <option value="ALL">TOUTES LES UNITÉS</option>
+                  {unites.map(u => (
+                    <option key={u.id} value={u.id}>{u.sigle || u.nom}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
           columns={[
@@ -193,15 +223,6 @@ const MagasinsPage = ({ userRole }) => {
                     {row.pays || '—'}
                   </span>
                 </div>
-              )
-            },
-            {
-              field: 'service',
-              headerName: 'Service',
-              renderCell: ({ row }) => (
-                <span className="text-slate-500 dark:text-slate-400 font-medium">
-                  {row.service && row.service.trim() !== '' ? row.service : '—'}
-                </span>
               )
             },
             {
@@ -253,6 +274,7 @@ const MagasinsPage = ({ userRole }) => {
         mode={modalMode}
         initialData={selectedMagasin}
         onSave={modalMode !== 'view' ? handleSubmit : null}
+        unites={unites}
       />
 
       <ConfirmDialog
@@ -265,7 +287,7 @@ const MagasinsPage = ({ userRole }) => {
           try {
             await magasinService.delete(confirmDelete.id);
             showSnackbar('Magasin supprimé avec succès');
-            loadMagasins();
+            loadData();
           } catch (error) {
             showSnackbar('Erreur lors de la suppression', 'error');
           } finally {

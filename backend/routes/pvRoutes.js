@@ -2,12 +2,12 @@
 const express = require('express');
 const router = express.Router();
 const pvController = require('../controllers/pvController');
-const { protect, admin, filterByService, authorize } = require('../middleware/authMiddleware');
+const { protect, admin, filterByProject, filterByUnite, authorize } = require('../middleware/authMiddleware');
 const upload = require('../middleware/uploadMiddleware');
 
 router.use(protect);
 
-router.get('/', filterByService, pvController.getAll);
+router.get('/', filterByProject, filterByUnite, pvController.getAll);
 router.get('/:id', pvController.getById);
 router.get('/:id/download', pvController.downloadFile);
 router.get('/:id/view', pvController.viewFile);

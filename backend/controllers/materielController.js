@@ -1,4 +1,5 @@
 const { Materiel, TypeMateriel, EtatMateriel, Localisation, Projet, Marque, Affectation, Agent, Historique } = require('../models');
+const { Op } = require('sequelize');
 
 // Helper function for find or create
 const findOrCreateEntity = async (Model, value, field = 'nom') => {
@@ -18,9 +19,14 @@ const findOrCreateEntity = async (Model, value, field = 'nom') => {
 
 exports.getAllMateriels = async (req, res) => {
   try {
-    // Get all materiels with all affectations, then filter
+    // Filtre par Projet (via query string ou middleware filterByProject)
+    const projetId = req.query.projet_id || (req.projectFilter ? req.projectFilter.projet_id : null);
+    const shouldFilter = projetId && projetId !== 'ALL' && projetId !== 'null' && projetId !== 'undefined';
+    const uniteId = req.query.unite_id || (req.uniteFilter ? req.uniteFilter.unite_id : null);
+    const shouldFilterUnite = uniteId && uniteId !== 'ALL' && uniteId !== 'null' && uniteId !== 'undefined';
+
+    // On récupère TOUS les matériels avec leurs relations
     const materiels = await Materiel.findAll({
-      where: req.serviceFilter || {},
       include: [
         { model: TypeMateriel, attributes: ['id', 'nom'] },
         { model: Localisation, attributes: ['id', 'nom', 'ville'] },
@@ -31,34 +37,40 @@ exports.getAllMateriels = async (req, res) => {
           model: Affectation,
           required: false,
           include: [
-            {
-              model: Agent,
-              attributes: ['id', 'nom', 'prenom', 'matricule']
-            },
-            {
-              model: Projet,
-              as: 'projet',
-              attributes: ['id', 'nom']
-            }
+            { model: Agent, attributes: ['id', 'nom', 'prenom', 'matricule'] },
+            { model: Projet, as: 'projet', attributes: ['id', 'nom'] }
           ]
         }
       ],
       order: [['createdAt', 'DESC']]
     });
     
-    // Filter affectations to keep only 'en_cours' ones
-    const filteredMateriels = materiels.map(materiel => {
-      const materielData = materiel.toJSON();
-      if (materielData.Affectations) {
-        materielData.Affectations = materielData.Affectations.filter(
-          aff => aff.statut === 'en_cours'
-        );
+    // Convertir en JSON et garder seulement les affectations 'en_cours'
+    let result = materiels.map(materiel => {
+      const data = materiel.toJSON();
+      if (data.Affectations) {
+        data.Affectations = data.Affectations.filter(aff => aff.statut === 'en_cours');
       }
-      return materielData;
+      return data;
     });
+
+    // Filtrer par projet EN JAVASCRIPT (plus fiable que le SQL complexe)
+    if (shouldFilter) {
+      const pid = String(projetId);
+      result = result.filter(m => {
+        if (String(m.id_projet) === pid) return true;
+        if (m.Affectations && m.Affectations.some(aff => String(aff.projet_id) === pid)) return true;
+        return false;
+      });
+    }
+    // Filtrer par unité
+    if (shouldFilterUnite) {
+      const uid = String(uniteId);
+      result = result.filter(m => String(m.unite_id) === uid);
+    }
     
-    console.log('Materiels found:', filteredMateriels.length);
-    res.json(filteredMateriels);
+    console.log('Materiels found:', result.length, shouldFilter ? `(filtered by projet ${projetId})` : '', shouldFilterUnite ? `(filtered by unite ${uniteId})` : '(no filter)');
+    res.json(result);
   } catch (error) {
     console.error('Erreur récupération matériels:', error);
     require('fs').writeFileSync('debug_error.txt', error.stack || error.toString());
@@ -114,7 +126,7 @@ exports.getMaterielById = async (req, res) => {
 
 exports.createMateriel = async (req, res) => {
   try {
-    const { libelle, numero_serie, id_projet, date_acquisition, valeur, description } = req.body;
+    const { libelle, numero_serie, id_projet, date_acquisition, valeur, description, unite_id } = req.body;
     let { type_id, etat_id, marque_id, localisation_id } = req.body;
 
     const finalTypeId = await findOrCreateEntity(TypeMateriel, type_id);
@@ -132,8 +144,8 @@ exports.createMateriel = async (req, res) => {
       localisation_id: finalLocalisationId,
       id_projet: id_projet || null,
       marque_id: finalMarqueId,
-      description: description || null,
-      service: req.user?.service || null
+      unite_id: unite_id || null,
+      description: description || null
     });
 
     // Tracer l'ajout dans l'historique
@@ -178,8 +190,7 @@ exports.updateMateriel = async (req, res) => {
       etat_id: materiel.etat_id,
       localisation_id: materiel.localisation_id,
       id_projet: materiel.id_projet,
-      valeur: materiel.valeur,
-      service: materiel.service
+      valeur: materiel.valeur
     };
 
     const updateData = { ...req.body };
@@ -188,11 +199,6 @@ exports.updateMateriel = async (req, res) => {
     if (updateData.etat_id !== undefined) updateData.etat_id = await findOrCreateEntity(EtatMateriel, updateData.etat_id, 'libelle');
     if (updateData.marque_id !== undefined) updateData.marque_id = await findOrCreateEntity(Marque, updateData.marque_id);
     if (updateData.localisation_id !== undefined) updateData.localisation_id = await findOrCreateEntity(Localisation, updateData.localisation_id);
-
-    // Prevent accidental reset of service if not provided in body (unless intended)
-    if (updateData.service === undefined) {
-      delete updateData.service;
-    }
 
     ['id_projet', 'date_acquisition', 'valeur'].forEach(key => {
       if (updateData[key] === '' || updateData[key] === undefined) {

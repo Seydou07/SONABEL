@@ -3,11 +3,11 @@
 import api from './api';
 
 const magasinService = {
-  // Récupérer toutes les localisations (avec filtre service optionnel)
-  getAll: async (service = null) => {
-    const params = {};
-    if (service && service !== 'ALL') params.service = service;
-    const response = await api.get('/config/localisations', { params });
+  getAll: async (params = {}) => {
+    const queryParams = {};
+    if (params.projet_id && params.projet_id !== 'ALL') queryParams.projet_id = params.projet_id;
+    if (params.unite_id && params.unite_id !== 'ALL') queryParams.unite_id = params.unite_id;
+    const response = await api.get('/config/localisations', { params: queryParams });
     return response.data;
   },
 

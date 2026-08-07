@@ -33,14 +33,14 @@ const Agent = sequelize.define('Agent', {
     type: DataTypes.INTEGER,
     allowNull: true,
   },
+  unite_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
   projet_id: {
     type: DataTypes.INTEGER,
     allowNull: true, // Projet principal (optionnel)
   },
-  service: {
-    type: DataTypes.STRING(100),
-    allowNull: true
-  }
 }, {
   tableName: 'agents',
   timestamps: true,

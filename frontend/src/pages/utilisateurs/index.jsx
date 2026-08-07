@@ -13,6 +13,7 @@ import {
 import { DataTable } from '../../components';
 import ConfirmDialog from '../../components/Modals/ConfirmDialog';
 import userService from '../../services/userService';
+import projetService from '../../services/projetService';
 import UserModal from './UserModal';
 
 const ActionButton = ({ onClick, icon: Icon, variant, title }) => {
@@ -43,15 +44,20 @@ const UtilisateursPage = () => {
     const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
     const [searchTerm, setSearchTerm] = useState('');
     const [confirmDelete, setConfirmDelete] = useState({ open: false, id: null });
+    const [projects, setProjects] = useState([]);
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(10);
 
-    const loadUsers = async () => {
+    const loadData = async () => {
         setLoading(true);
         try {
-            const data = await userService.getAll();
-            setUsers(data);
-            setFilteredUsers(data);
+            const [userData, projectData] = await Promise.all([
+                userService.getAll(),
+                projetService.getAll()
+            ]);
+            setUsers(userData);
+            setFilteredUsers(userData);
+            setProjects(projectData);
         } catch (error) {
             showSnackbar('Erreur lors du chargement', 'error');
         } finally {
@@ -60,7 +66,7 @@ const UtilisateursPage = () => {
     };
 
     useEffect(() => {
-        loadUsers();
+        loadData();
     }, []);
 
     useEffect(() => {
@@ -105,7 +111,7 @@ const UtilisateursPage = () => {
                 showSnackbar('Utilisateur modifié avec succès');
             }
             handleCloseModal();
-            loadUsers();
+            loadData();
         } catch (error) {
             const msg = error.response?.data?.message || 'Une erreur est survenue';
             showSnackbar(msg, 'error');
@@ -176,11 +182,12 @@ const UtilisateursPage = () => {
             )
         },
         {
-            field: 'service',
-            headerName: 'Service',
+            field: 'projet',
+            headerName: 'Projet',
             flex: 1,
             sortable: false,
-            disableColumnMenu: true
+            disableColumnMenu: true,
+            renderCell: (params) => params.row.Projet?.nom || 'SONABEL'
         },
         {
             field: 'actions',
@@ -247,7 +254,7 @@ const UtilisateursPage = () => {
                             renderCell: ({ row }) => (
                                 <div className="flex flex-col">
                                     <span className="text-slate-600 dark:text-slate-300 font-medium">{row.email}</span>
-                                    <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">{row.service || 'Non spécifié'}</span>
+                                    <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">{row.Projet?.nom || 'SONABEL (Global)'}</span>
                                 </div>
                             )
                         },
@@ -258,7 +265,7 @@ const UtilisateursPage = () => {
                                 const color = getRoleColor(row.role);
                                 return (
                                     <span 
-                                        className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest leading-none"
+                                        className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider leading-none"
                                         style={{ backgroundColor: `${color}15`, color: color }}
                                     >
                                         {getRoleLabel(row.role)}
@@ -313,6 +320,7 @@ const UtilisateursPage = () => {
                 initialData={selectedUser}
                 mode={modalMode}
                 onSave={handleSubmit}
+                projets={projects}
             />
 
             <ConfirmDialog
@@ -325,7 +333,7 @@ const UtilisateursPage = () => {
                     try {
                         await userService.delete(confirmDelete.id);
                         showSnackbar('Utilisateur supprimé avec succès');
-                        loadUsers();
+                        loadData();
                     } catch (error) {
                         showSnackbar('Erreur lors de la suppression', 'error');
                     } finally {

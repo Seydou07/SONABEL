@@ -47,6 +47,10 @@ const Historique = sequelize.define('Historique', {
       this.setDataValue('details', value ? JSON.stringify(value) : null);
     }
   },
+  unite_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   created_by: {
     type: DataTypes.STRING(50)
   }
