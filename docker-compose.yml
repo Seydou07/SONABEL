@@ -1,0 +1,42 @@
+# Déploiement par conteneurs (application + MySQL).
+#
+#   1. copier backend/.env.example en .env à la racine et le compléter
+#      (DB_PASSWORD, JWT_SECRET ; DB_HOST est forcé à « base » ci-dessous)
+#   2. docker compose up -d --build
+#   3. docker compose exec application node scripts/create-admin.js --email ...
+
+services:
+  base:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-gestion_materiel}
+      MYSQL_USER: ${DB_USER:-sonabel}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD est obligatoire}
+      MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - donnees-mysql:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost']
+      interval: 10s
+      retries: 10
+
+  application:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DB_HOST: base
+      DB_PORT: 3306
+    ports:
+      - '3000:3000'
+    volumes:
+      - documents:/app/backend/uploads
+    depends_on:
+      base:
+        condition: service_healthy
+
+volumes:
+  donnees-mysql:
+  documents:

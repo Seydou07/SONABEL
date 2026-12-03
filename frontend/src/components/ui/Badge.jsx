@@ -1,33 +1,71 @@
-import * as React from "react"
-import { cn } from "../../utils/cn"
+/**
+ * Badges de statut.
+ */
+import { cn } from '../../lib/cn';
+import {
+  STATUTS_MATERIEL,
+  STATUTS_AFFECTATION,
+  STATUTS_PROJET,
+  ACTIONS_JOURNAL,
+  TON,
+} from '../../lib/constantes';
 
-const badgeVariants = {
-  default: "border-transparent bg-slate-900 text-slate-50 dark:bg-slate-50 dark:text-slate-900",
-  secondary: "border-transparent bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
-  destructive: "border-transparent bg-rose-500 text-white dark:bg-rose-900 dark:text-slate-50",
-  outline: "border-slate-300 text-slate-700 dark:text-slate-300",
-  fleet: "bg-fleet text-white",
-  status_success: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900",
-  status_danger: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-900",
-  status_warning: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900",
-  status_info: "bg-fleet/10 text-fleet border-fleet/20 dark:bg-fleet/20 dark:text-fleet",
-}
+const TONS = {
+  [TON.NEUTRE]: 'bg-slate-100 text-slate-700 ring-slate-300/60',
+  [TON.SUCCES]: 'bg-brand-50 text-brand-800 ring-brand-300/60',
+  [TON.INFO]: 'bg-sky-50 text-sky-800 ring-sky-300/60',
+  [TON.ALERTE]: 'bg-amber-50 text-amber-800 ring-amber-300/70',
+  [TON.DANGER]: 'bg-danger-50 text-danger-700 ring-danger-100',
+};
 
-function Badge({
-  className,
-  variant = "default",
-  ...props
-}) {
+const PASTILLES = {
+  [TON.NEUTRE]: 'bg-slate-400',
+  [TON.SUCCES]: 'bg-brand-500',
+  [TON.INFO]: 'bg-sky-500',
+  [TON.ALERTE]: 'bg-amber-500',
+  [TON.DANGER]: 'bg-danger-500',
+};
+
+export function Badge({ ton = TON.NEUTRE, pastille = false, className, children }) {
   return (
-    <div
+    <span
       className={cn(
-        "inline-flex items-center rounded-md border border-transparent px-2 py-0.5 text-xs font-medium",
-        badgeVariants[variant],
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
+        TONS[ton],
         className
       )}
-      {...props}
-    />
-  )
+    >
+      {pastille && <span className={cn('h-1.5 w-1.5 rounded-full', PASTILLES[ton])} />}
+      {children}
+    </span>
+  );
 }
 
-export { Badge }
+/** Badge construit à partir d'un dictionnaire { code: { libelle, ton } }. */
+function badgeDepuis(dictionnaire) {
+  return function BadgeStatut({ valeur }) {
+    const entree = dictionnaire[valeur];
+    if (!entree) return <Badge>{valeur || '—'}</Badge>;
+    return (
+      <Badge ton={entree.ton} pastille>
+        {entree.libelle}
+      </Badge>
+    );
+  };
+}
+
+export const StatutMateriel = badgeDepuis(STATUTS_MATERIEL);
+export const StatutAffectation = badgeDepuis(STATUTS_AFFECTATION);
+export const StatutProjet = badgeDepuis(STATUTS_PROJET);
+export const ActionJournal = badgeDepuis(ACTIONS_JOURNAL);
+
+/** Pastille colorée de l'état physique (couleur définie dans le référentiel). */
+export function EtatPhysique({ etat }) {
+  if (!etat) return <span className="text-slate-400">—</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm text-slate-700">
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: etat.couleur || '#94A3B8' }} />
+      {etat.libelle}
+    </span>
+  );
+}

@@ -2,85 +2,32 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Masquer la scrollbar de la page principale (droite) uniquement */
-html, body {
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE/Edge */
-  overflow-x: hidden; /* Évite le scroll horizontal parasite sur mobile */
-}
-
-html::-webkit-scrollbar, body::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, etc. */
-}
-
-/* Forcer la scrollbar uniquement pour les éléments avec la classe .force-scrollbar */
-.force-scrollbar {
-  scrollbar-width: thin !important;
-  -ms-overflow-style: auto !important;
-}
-
-.force-scrollbar::-webkit-scrollbar {
-  display: block !important;
-  width: 6px;
-  height: 6px;
-}
-
-.force-scrollbar::-webkit-scrollbar-thumb {
-  background: #cbd5e1 !important; /* slate-300 */
-  border-radius: 10px;
-}
-
-/* Forcer l'existence des scrollbars sur les tableaux (DataTable) */
-.force-scrollbar, .scrollbar-thin {
-  scrollbar-width: auto !important;
-  -ms-overflow-style: auto !important;
-  overflow: auto !important;
-}
-
-.force-scrollbar::-webkit-scrollbar, .scrollbar-thin::-webkit-scrollbar {
-  display: block !important;
-  width: 8px !important;
-  height: 8px !important;
-}
-
-.force-scrollbar::-webkit-scrollbar-thumb, .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #cbd5e1 !important; /* slate-300 */
-  border-radius: 10px;
-}
-
-.force-scrollbar::-webkit-scrollbar-track, .scrollbar-thin::-webkit-scrollbar-track {
-  background: transparent !important;
-}
-
-@layer utilities {
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
-  }
-  .no-scrollbar {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-}
-
 @layer base {
   html {
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
   }
+
   body {
-    @apply bg-slate-50 text-slate-800;
+    @apply bg-slate-100/70 font-sans text-slate-800 antialiased;
   }
-  ::selection {
-    @apply bg-fleet text-white;
+
+  /* Les nombres des tableaux restent alignés. */
+  td {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
+/* Impression (fiche de détention, fiche matériel) */
+@media print {
+  @page {
+    margin: 14mm;
+  }
 
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
+  body {
+    background: #fff;
+  }
 
+  .no-print {
+    display: none !important;
+  }
+}
